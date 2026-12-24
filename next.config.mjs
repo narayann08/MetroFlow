@@ -37,6 +37,7 @@ const securityHeaders = [
 const nextConfig = {
   allowedDevOrigins: ownAddresses,
   poweredByHeader: false,
+  devIndicators: false, // its button would lie on the menu of a phone; errors are still shown
   // Keeps Next.js from writing extra files of its own into the project
   agentRules: false,
   experimental: { agentUpgrade: false },
