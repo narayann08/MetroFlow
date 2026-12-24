@@ -1,26 +1,33 @@
 /**
  * approach-strip.tsx: the next train on its way to a station: the stops it still has before it,
- * and how many those are. Nothing while the train hasn't left its first station.
+ * and how many those are. While the train hasn't left its first station there is no strip.
  */
 
+import type { ReactNode } from "react"
 import { LineStrip } from "@/components/metro/line-strip"
 import { useMoment } from "@/hooks/use-moment"
+import { useText } from "@/hooks/use-text"
 import { approachTo } from "@/lib/metro-strip"
 
-/** On the Blue Line this is "about" too: it follows from times that are worked out. */
-function inWords(away: number, isAbout: boolean): string {
-  if (away === 0) return isAbout ? "At the platform about now" : "At the platform"
-  return `${isAbout ? "About " : ""}${away} ${away === 1 ? "stop" : "stops"} away`
+interface ApproachStripProps {
+  stationId: string
+  trainId: string
+  /** On the Blue Line the stops are "about" too: they follow from times that are worked out. */
+  isAbout: boolean
+  /** Stands beside the number of stops. */
+  children?: ReactNode
 }
 
-export function ApproachStrip({ stationId, trainId, isAbout }: { stationId: string; trainId: string; isAbout: boolean }) {
+export function ApproachStrip({ stationId, trainId, isAbout, children }: ApproachStripProps) {
+  const text = useText()
   const approach = approachTo(stationId, trainId, useMoment())
-  if (!approach) return null
-  const { stops, place, away } = approach
   return (
     <div className="mt-1">
-      <LineStrip stops={stops} trains={[{ id: trainId, place, isForward: true }]} isRing={({ id }) => id === stationId} isOneWay />
-      <p className="text-sm leading-5 text-soft">{inWords(away, isAbout)}</p>
+      {approach && <LineStrip stops={approach.stops} trains={[{ id: trainId, place: approach.place, isForward: true }]} isRing={({ id }) => id === stationId} isOneWay />}
+      <p className="flex flex-wrap justify-between gap-x-4 text-sm leading-5 text-soft">
+        {approach && <span>{approach.away === 0 ? text.atPlatform(isAbout) : text.stopsAway(approach.away, isAbout)}</span>}
+        {children}
+      </p>
     </div>
   )
 }

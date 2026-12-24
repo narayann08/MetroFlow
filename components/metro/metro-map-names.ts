@@ -2,8 +2,8 @@
  * metro-map-names.ts: which station names fit on the metro map, and where each one goes.
  *
  * A name goes beside, above, below or at a corner of its station, whichever covers the least
- * of the lines. The names that matter are always placed; another one only where it covers
- * neither a line nor a name, so zooming in fills the map up without piles of names.
+ * of the lines. A main name may cover a line but no other name, and the rest neither of the two,
+ * so zooming in fills the map up without piles of names.
  */
 
 import L from "leaflet"
@@ -40,6 +40,7 @@ const NAME_ROOM = 2 // around a name
 const DOT = 6 // half a station
 const DOT_COST = 20 // covering a station is as bad as covering this many pixels of a line
 const OUTSIDE_COST = 500 // a name cut off by the edge of the map is worse than one on a line
+const NAME_COST = 1000 // nothing is worse than a name on a name
 const LINE_ALLOWED = 6 // a name may touch this many pixels of a line before it is left out
 
 /** How many pixels of the lines run through this box. */
@@ -58,6 +59,7 @@ export function placeNames({
   map,
   zoom,
   always,
+  main,
   ifRoom,
   gap,
   padding,
@@ -70,6 +72,8 @@ export function placeNames({
   zoom: number
   /** Named whatever they cover, in order of importance. */
   always: Named[]
+  /** Named unless that covers another name, in order of importance. */
+  main: Named[]
   /** Named where there is room. */
   ifRoom: Named[]
   /** Pixels from the middle of a station to its name. */
@@ -91,7 +95,9 @@ export function placeNames({
   const taken: L.Bounds[] = []
   const places = new Map<string, NamePlace>()
 
-  const place = (station: Named, isAlways: boolean) => {
+  /** A name that costs more than `limit` is left out. */
+  const place = (station: Named, limit: number) => {
+    if (places.has(station.id)) return
     const at = toPixels(station.coordinates)
     const width = station.name.length * LETTER_WIDTH + 4 + 2 * padding(station)
     const far = gap(station)
@@ -103,18 +109,18 @@ export function placeNames({
       const corner = at.add([x + ((growX - 1) / 2) * width, y + ((growY - 1) / 2) * NAME_HEIGHT])
       const box = L.bounds(corner.subtract([NAME_ROOM, 0]), corner.add([width + NAME_ROOM, NAME_HEIGHT]))
       const onNames = taken.filter((other) => other.overlaps(box)).length
-      if (onNames > 0 && !isAlways) continue
       const onDots = dots.filter((dot) => dot.id !== station.id && box.overlaps(L.bounds(dot.at.subtract([DOT, DOT]), dot.at.add([DOT, DOT])))).length
-      const cost = onNames * 1000 + onDots * DOT_COST + (frame.contains(box) ? 0 : OUTSIDE_COST) + covered(box, lines)
+      const cost = onNames * NAME_COST + onDots * DOT_COST + (frame.contains(box) ? 0 : OUTSIDE_COST) + covered(box, lines)
       if (!best || cost < best.cost) best = { place: { x, y, growX, growY, box }, cost }
       if (cost === 0) break
     }
-    if (!best || (!isAlways && best.cost > LINE_ALLOWED)) return
+    if (!best || best.cost > limit) return
     places.set(station.id, best.place)
     taken.push(best.place.box)
   }
 
-  always.forEach((station) => place(station, true))
-  ifRoom.filter((station) => !places.has(station.id)).forEach((station) => place(station, false))
+  always.forEach((station) => place(station, Infinity))
+  main.forEach((station) => place(station, NAME_COST - 1))
+  ifRoom.forEach((station) => place(station, LINE_ALLOWED))
   return places
 }

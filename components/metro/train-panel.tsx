@@ -4,14 +4,17 @@
  */
 
 import { ArrowLeft, ChevronDown } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 import { lineBetween, Rail } from "@/components/metro/line-mark"
-import { countdown, HowOften, said } from "@/components/metro/metro-steps"
+import { countdown } from "@/components/metro/notes"
 import { BOARD, boardStyle } from "@/components/metro/station-sign"
 import { TrainPicture } from "@/components/metro/train-picture"
+import { ShareLink } from "@/components/ui/share-link"
+import { useText } from "@/hooks/use-text"
 import { timeIst, todayIst } from "@/lib/dates"
 import { clock } from "@/lib/format"
 import { LINES } from "@/lib/metro-lines"
+import { metroPath } from "@/lib/metro-link"
 import { linesNow } from "@/lib/metro-now"
 import { placeInRun, trainRun, type TrainRun } from "@/lib/metro-run"
 import { cn } from "@/lib/utils"
@@ -37,16 +40,16 @@ function look(trainId: string, before: Seen | null): Seen {
 
 /** Where the train is, in words and drawn: on the way from the stop at the left to the one at the right. */
 function WhereNow({ run, now, isBlue }: { run: TrainRun; now: string; isBlue: boolean }) {
+  const text = useText()
   const { train, stops, at } = run
   const isAtStop = train.isStopped || at === 0
   const [last, next] = isAtStop ? [stops[at], stops[at + 1]] : [stops[at - 1], stops[at]]
   const way = isAtStop ? 0 : placeInRun(run) - (at - 1)
+  const [lastName, nextName] = [text.name(last.station), text.name(next.station)]
   return (
     <div className="readout mt-1" data-first>
-      <p className="sign text-[26px] leading-8 text-balance">{isAtStop ? `At ${last.station.name}` : `Between ${last.station.name} and ${next.station.name}`}</p>
-      <p className="mt-1 text-[15px] leading-6">
-        Next stop {next.station.name} {countdown(next.time, now, isBlue) ?? said(next.time, isBlue)}
-      </p>
+      <p className="sign text-[26px] leading-8 text-balance">{isAtStop ? text.at(lastName) : text.between(lastName, nextName)}</p>
+      <p className="mt-1 text-[16px] leading-6">{text.nextStop(nextName, countdown(next.time, now, isBlue, text) ?? text.said(next.time, isBlue))}</p>
       <div className="mt-4" aria-hidden>
         <div className="relative h-7" style={{ marginRight: PICTURE_WIDTH }}>
           <div className="ride" style={{ transform: `translateX(${way * 100}%)` }}>
@@ -59,8 +62,8 @@ function WhereNow({ run, now, isBlue }: { run: TrainRun; now: string; isBlue: bo
           <i style={{ left: "calc(100% - var(--side) - 7px)" }} />
         </div>
         <div className="mt-1 flex justify-between gap-6 text-[15px] leading-5">
-          <span>{last.station.name}</span>
-          <span className="text-right">{next.station.name}</span>
+          <span>{lastName}</span>
+          <span className="text-right">{nextName}</span>
         </div>
       </div>
     </div>
@@ -68,6 +71,7 @@ function WhereNow({ run, now, isBlue }: { run: TrainRun; now: string; isBlue: bo
 }
 
 function Stops({ run, isOver, onStation }: { run: TrainRun; isOver: boolean; onStation: (id: string) => void }) {
+  const text = useText()
   const [showsAll, setShowsAll] = useState(false)
   const { train, stops, at } = run
   const isBetween = !train.isStopped && !isOver
@@ -86,11 +90,11 @@ function Stops({ run, isOver, onStation }: { run: TrainRun; isOver: boolean; onS
           aria-expanded={showsAll}
           onClick={() => setShowsAll(!showsAll)}
         >
-          {showsAll ? "Hide" : "Show"} {passed} earlier stops
+          {text.earlierStops(passed, showsAll)}
           <ChevronDown className={cn("size-4 text-muted-foreground", showsAll && "rotate-180")} strokeWidth={1.75} aria-hidden />
         </button>
       )}
-      <ol className="readout text-[15px] leading-6" aria-label="Stops of this train">
+      <ol className="readout text-[15px] leading-6" aria-label={text.thisTrain}>
         {stops.slice(hidden).map(({ station, time }, shown) => {
           const index = shown + hidden
           const isPassed = isOver || index < at
@@ -113,7 +117,7 @@ function Stops({ run, isOver, onStation }: { run: TrainRun; isOver: boolean; onS
                 )}
                 onClick={() => onStation(station.id)}
               >
-                {station.name}
+                {text.name(station)}
               </button>
             </li>
           )
@@ -124,7 +128,7 @@ function Stops({ run, isOver, onStation }: { run: TrainRun; isOver: boolean; onS
 }
 
 /** The board of a train that has left the timetable before it was ever seen. */
-const NO_LINE = { "--board": "var(--ink)", backgroundColor: "var(--ink)", color: "#ffffff" } as React.CSSProperties
+const NO_LINE = { "--board": "var(--ink)", backgroundColor: "var(--ink)", color: "#ffffff" } as CSSProperties
 
 interface TrainPanelProps {
   trainId: string
@@ -135,6 +139,7 @@ interface TrainPanelProps {
 }
 
 export function TrainPanel({ trainId, backLabel, onBack, onStation }: TrainPanelProps) {
+  const text = useText()
   const [{ run, isOver, moment }, setSeen] = useState(() => look(trainId, null))
   useEffect(() => {
     const timer = setInterval(() => setSeen((before) => look(trainId, before)), CHECK_MS)
@@ -144,33 +149,39 @@ export function TrainPanel({ trainId, backLabel, onBack, onStation }: TrainPanel
   const isBlue = run?.train.line === "blue"
   const now = timeIst(moment)
   const every = isBlue && !isOver ? linesNow(moment, todayIst(moment), now).find(({ line }) => line === "blue")?.every?.every : null
-  const end = run?.stops[run.stops.length - 1].station.name
+  const end = run && text.name(run.stops[run.stops.length - 1].station)
+  const title = run && end ? text.ride(text.lines[run.train.line], end) : text.capital(text.thisTrain)
   return (
-    <section aria-label="One train">
-      <div className={cn(BOARD, "pt-2 pb-5")} style={run ? boardStyle(run.train.line) : NO_LINE}>
+    <section aria-label={text.thisTrain}>
+      <div className={cn(BOARD, "-mt-4 rounded-t-2xl pt-2 pb-5 beside:-mt-5 beside:rounded-none")} style={run ? boardStyle(run.train.line) : NO_LINE}>
         <button type="button" className="btn -ml-3 px-3 pointer-coarse:h-11" onClick={onBack}>
-          <ArrowLeft className="size-4" strokeWidth={2} aria-hidden />
+          <ArrowLeft className="size-4" strokeWidth={2.5} aria-hidden />
           {backLabel}
         </button>
-        <h2 tabIndex={-1} className="mt-2 text-[17px] leading-6 font-medium outline-none">
-          {run ? `${LINES[run.train.line].name} towards ${end}` : "This train"}
+        <h2 tabIndex={-1} className="mt-1 text-[17px] leading-6 font-medium outline-none">
+          {title}
         </h2>
         {run && !isOver ? (
           <WhereNow run={run} now={now} isBlue={isBlue} />
         ) : (
           <p data-first className="sign mt-1 text-[26px] leading-8">
-            {end ? `This train has reached ${end}, its last stop.` : "This train isn't running now."}
+            {end ? text.reachedEnd(end) : text.notRunning}
           </p>
         )}
-        {every && <HowOften every={every} className="mt-2 text-current" />}
+        {every && <p className="readout mt-2 text-[15px] leading-6">{text.capital(text.every(every))}</p>}
       </div>
-      <p className="mt-4 text-sm leading-5 text-soft">
-        Placed by the timetable. The real train can be early or late.
-        {isBlue && " Blue Line times are approximate."}
+      <p className="mt-4 text-[15px] leading-[22px] text-soft">
+        {text.placedByTimetable}
+        {isBlue && ` ${text.approximate}`}
       </p>
       {run && (
         <div className="mt-4">
           <Stops run={run} isOver={isOver} onStation={onStation} />
+        </div>
+      )}
+      {run && !isOver && (
+        <div className="mt-5">
+          <ShareLink path={metroPath({ train: trainId })} thing={text.thisTrain} message={text.trainMessage(text.lines[run.train.line], end!)} />
         </div>
       )}
     </section>

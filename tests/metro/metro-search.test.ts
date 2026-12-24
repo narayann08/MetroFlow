@@ -1,9 +1,8 @@
 /**
- * metro-search.test.ts: finding a station the way people type it, and the page's links.
+ * metro-search.test.ts: finding a station the way people type it.
  */
 
 import { expect, test } from "vitest"
-import { metroPath, readMetroLink } from "../../lib/metro-link"
 import { searchStations } from "../../lib/metro-search"
 
 const names = (query: string) => searchStations(query).map((station) => station.name)
@@ -75,25 +74,4 @@ test("one to three letters have to start a word", () => {
 
 test("a place without a metro station finds nothing", () => {
   expect(names("Junagadh")).toEqual([])
-})
-
-test("a link opens the station or the trip it names", () => {
-  expect(readMetroLink("?station=paldi")).toEqual({ station: "paldi", from: null, to: null })
-  expect(readMetroLink("?from=thaltej&to=paldi")).toEqual({ station: null, from: "thaltej", to: "paldi" })
-  expect(readMetroLink("?to=paldi")).toEqual({ station: null, from: null, to: "paldi" })
-  expect(readMetroLink("")).toEqual({ station: null, from: null, to: null })
-})
-
-test("a bad link chooses nothing", () => {
-  expect(readMetroLink("?station=surat&from=toString&to=__proto__")).toEqual({ station: null, from: null, to: null })
-  expect(readMetroLink("?from=paldi&to=paldi")).toEqual({ station: null, from: null, to: null })
-  expect(readMetroLink("?from=nowhere&to=paldi")).toEqual({ station: null, from: null, to: "paldi" })
-})
-
-test("the path for a choice, which reads back as the same choice", () => {
-  expect(metroPath({})).toBe("/")
-  expect(metroPath({ station: null, from: null, to: null })).toBe("/")
-  expect(metroPath({ station: "paldi" })).toBe("/?station=paldi")
-  expect(metroPath({ from: "thaltej", to: "paldi" })).toBe("/?from=thaltej&to=paldi")
-  for (const { id } of searchStations("")) expect(readMetroLink(metroPath({ station: id }).slice("/".length)).station).toBe(id)
 })

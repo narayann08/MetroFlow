@@ -29,6 +29,11 @@
 
   --on-ink: #ffffff;
   --on-ink-soft: #b7cbd0;
+  --shadow-sheet: 0 -1px 0 rgb(15 47 56 / 0.12), 0 -10px 28px -14px rgb(15 47 56 / 0.35);
+
+  /* The header, and on an upright phone the menu along the lower edge. */
+  --header: 56px;
+  --menu: calc(60px + env(safe-area-inset-bottom));
 }
 
 /* On petrol the ring has to be light. */
@@ -46,6 +51,13 @@
 @custom-variant beside {
   @media (min-width: 1024px), (min-width: 640px) and (orientation: landscape) {
     @slot;
+  }
+}
+
+:root {
+  @variant beside {
+    --header: 64px;
+    --menu: 0px;
   }
 }
 
@@ -114,7 +126,7 @@
 }
 
 @layer components {
-  /* The page opened with a station or a trip in its address: lib/first-paint.ts. */
+  /* The page has something to read first, an address or a language: lib/first-paint.ts. */
   [data-linked] .metro-start {
     visibility: hidden;
   }
@@ -159,9 +171,20 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
+  /* As high as a field, to stand beside one. */
+  .btn-tall {
+    height: 48px;
+    font-size: 16px;
+  }
   .btn-icon {
     width: 40px;
     padding: 0;
+  }
+  .btn-icon.btn-tall {
+    width: 48px;
+  }
+  .btn-icon svg {
+    margin-top: 0;
   }
   .btn-primary {
     background: var(--primary);
@@ -178,30 +201,17 @@
   .btn-secondary:hover:not(:disabled) {
     background: var(--muted);
   }
-  /* On petrol. */
-  .btn-quiet {
-    border-color: rgb(255 255 255 / 0.35);
-    color: #ffffff;
-  }
-  .btn-quiet:hover:not(:disabled) {
-    background: rgb(255 255 255 / 0.12);
-  }
-  /* One text field: the same height and radius as a button. */
+  /* One text field. */
   .field {
-    height: 40px;
+    height: 48px;
     width: 100%;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
     background: var(--card);
     padding: 3px 12px 0;
-    font-size: 16px; /* 16px: anything smaller makes iPhones zoom in on focus */
+    font-size: 16px; /* anything smaller makes iPhones zoom in on focus */
     color: var(--foreground);
     transition: border-color 150ms var(--ease-out);
-  }
-  @media (min-width: 640px) and (pointer: fine) {
-    .field {
-      font-size: 15px;
-    }
   }
   .field::placeholder {
     color: var(--muted-foreground);
@@ -235,6 +245,83 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* ---- The menu: a line with four stops, and a train that rides to the open one
+   (components/layout/main-nav.tsx). In the header, or along the lower edge of an upright phone. ---- */
+.main-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  height: var(--menu);
+  padding-bottom: env(safe-area-inset-bottom);
+  --stop-at: 19px; /* how far down the line lies */
+  @variant beside {
+    position: static;
+    flex: 1;
+    height: 100%;
+    padding: 0;
+    --stop-at: 21px;
+  }
+}
+.nav-track {
+  position: absolute;
+  top: calc(var(--stop-at) - 2px);
+  right: 12.5%; /* from the middle of the first stop to the middle of the last */
+  left: 12.5%;
+  height: 4px;
+  background: #6f8b93;
+}
+.nav-stop {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding-top: calc(var(--stop-at) + 13px);
+  color: var(--on-ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  transition: color 150ms var(--ease-out);
+}
+.nav-stop::before {
+  position: absolute;
+  top: var(--stop-at);
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  translate: -50% -50%;
+  border: 3px solid var(--on-ink-soft);
+  border-radius: 9999px;
+  background: var(--ink);
+  content: "";
+  transition: border-color 150ms var(--ease-out);
+}
+.nav-stop:hover,
+.nav-stop[aria-current] {
+  color: #ffffff;
+}
+.nav-stop:hover::before {
+  border-color: #ffffff;
+}
+.nav-stop:focus-visible {
+  outline-offset: -4px;
+}
+.nav-ride {
+  position: absolute;
+  top: var(--stop-at);
+  left: 0;
+  width: 25%;
+  height: 0;
+  pointer-events: none;
+  transition: transform 520ms cubic-bezier(0.45, 0, 0.2, 1);
+}
+.nav-ride .train {
+  --train: 38px;
+  --train-width: 16px;
+  --c: #8fdde4;
+  left: 50%;
 }
 
 /* ---- A train from above, on the map and on every strip: three dark cars with a white edge, so it
@@ -276,7 +363,8 @@
   right: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ride {
+  .ride,
+  .nav-ride {
     transition: none;
   }
 }
@@ -401,7 +489,49 @@
   top: 50%;
 }
 
-/* ---- The board of a station: its line runs right across it, to the stations on both sides ---- */
+/* ---- The band of a line through a station (components/metro/station-sign.tsx): its name in the
+   middle, and at the sides the stations it leads to ---- */
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+  min-height: 46px;
+}
+.band h3 {
+  align-self: center;
+  padding-top: 3px;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.band button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 5px 2px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 17px;
+}
+.band button:first-child {
+  margin-left: -6px;
+}
+.band button:last-child {
+  margin-right: -6px;
+}
+.band svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -3px;
+}
+.band button:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- The way of a train between two stops (components/metro/train-panel.tsx) ---- */
 .board-line {
   position: relative;
   height: 20px;
@@ -427,19 +557,47 @@
   height: 26px;
   border-width: 7px;
 }
-
-.board-link {
-  border-radius: 3px;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-  text-underline-offset: 4px;
-}
-.board-link:hover {
-  text-decoration-color: currentColor;
-}
 /* The ring around what has the keyboard: the board's own text colour. */
 [style*="--board"] :focus-visible {
   outline-color: currentColor;
+}
+.band :focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---- One of the next trains for a trip, and the way it goes (components/metro/trip-trains.tsx) ---- */
+.trip-train {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+.trip-train:hover {
+  background: var(--muted);
+}
+.trip-train[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.trip-bar {
+  display: flex;
+  align-items: center;
+  height: 18px;
+}
+.trip-bar u {
+  flex-basis: 0;
+  height: 7px;
+}
+.trip-bar i {
+  position: relative;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-inline: -4px; /* the track reaches into the ring */
+  border: 3px solid var(--ink);
+  border-radius: 9999px;
+  background: #ffffff;
 }
 
 /* ---- Map: the streets in the site's own colours, with a clear river ----

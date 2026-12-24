@@ -1,38 +1,42 @@
 /**
- * metro-frame.tsx: the page's shape. On a wide screen, and on a phone held sideways, the map
- * fills the window from top to bottom, with the header and the panel at its left, where the panel
- * scrolls by itself. On an upright phone the map is the top half and the panel follows in the
- * normal page.
+ * metro-frame.tsx: the page's shape. On a wide screen, and on a phone held sideways, the header
+ * runs across the top, the panel stands at the left and scrolls by itself, and the map fills the
+ * rest. On an upright phone the map stays under the header while the panel slides up over it, and
+ * the menu is at the lower edge.
  */
 
 import type { ReactNode } from "react"
 import { SiteHeader } from "@/components/layout/site-header"
+import { cn } from "@/lib/utils"
 
 interface MetroFrameProps {
+  menu: ReactNode
   map: ReactNode
-  /** Station or Trip, and what to search for: they stand under the heading, on petrol. */
-  controls: ReactNode
+  /** The commute and the guide need no map: on an upright phone they get the whole screen. */
+  hasMap: boolean
   children: ReactNode
 }
 
-export function MetroFrame({ map, controls, children }: MetroFrameProps) {
+export function MetroFrame({ menu, map, hasMap, children }: MetroFrameProps) {
   return (
-    <div className="flex flex-col beside:grid beside:h-dvh beside:grid-cols-2 beside:grid-rows-[56px_minmax(0,1fr)] lg:min-h-[600px] lg:grid-cols-[432px_minmax(0,1fr)]!">
-      <SiteHeader className="-order-2 beside:order-none" />
+    <div className="flex flex-col beside:grid beside:h-dvh beside:grid-cols-[minmax(300px,1fr)_1fr] beside:grid-rows-[var(--header)_minmax(0,1fr)] lg:grid-cols-[448px_minmax(0,1fr)]!">
+      <SiteHeader>{menu}</SiteHeader>
       <main className="contents">
         {/* first in the page, so the keyboard reaches the search before 54 stations on the map */}
-        <div id="main-content" data-panel tabIndex={-1} className="relative flex flex-col bg-card outline-none beside:overflow-y-auto">
-          <div className="on-ink px-4 pt-5 pb-5 sm:px-6 beside:pt-1">
-            <h1 className="sign text-[28px] lg:text-[32px]">Ahmedabad metro</h1>
-            {/* the same words in the city's own letters */}
-            <p lang="gu" className="mt-0.5 text-[18px] leading-7 font-medium text-on-ink-soft">
-              અમદાવાદ મેટ્રો
-            </p>
-            {controls}
-          </div>
-          <div className="flex grow flex-col px-4 pb-6 sm:px-6">{children}</div>
+        <div
+          id="main-content"
+          data-panel
+          tabIndex={-1}
+          className={cn(
+            "relative z-10 order-2 flex min-h-[calc(100svh-var(--header))] flex-col bg-card px-4 pt-4 pb-[calc(var(--menu)+24px)] outline-none sm:px-6 beside:order-none beside:min-h-0 beside:overflow-y-auto beside:rounded-none beside:pt-5 beside:pb-6 beside:shadow-none",
+            hasMap && "-mt-4 rounded-t-2xl shadow-[var(--shadow-sheet)] beside:mt-0",
+          )}
+        >
+          {children}
         </div>
-        <div className="-order-1 h-[50svh] min-h-[300px] beside:order-none beside:col-start-2 beside:row-span-2 beside:row-start-1 beside:h-full beside:min-h-0">{map}</div>
+        <div className={cn("sticky top-[var(--header)] order-1 h-[40svh] min-h-[230px] beside:static beside:order-none beside:h-full beside:min-h-0", !hasMap && "hidden beside:block")}>
+          {map}
+        </div>
       </main>
     </div>
   )

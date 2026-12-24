@@ -12,9 +12,11 @@ const NBSP = "\u00a0"
 
 const map = (page: Page) => page.getByRole("region", { name: "Map of the metro" })
 const stationOnMap = (page: Page, name: string) => map(page).getByRole("button", { name: new RegExp(`^${name}, `) })
-const board = (page: Page, name: string) => page.getByRole("region", { name: `${name} metro station` })
-const trip = (page: Page, from: string, to: string) => page.getByRole("region", { name: `Trip from ${from} to ${to}` })
-const field = (page: Page, name: string) => page.getByRole("combobox", { name })
+const board = (page: Page, name: string) => page.getByRole("region", { name, exact: true })
+const trip = (page: Page, from: string, to: string) => page.getByRole("region", { name: `${from} to ${to}`, exact: true })
+const field = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true })
+const menu = (page: Page, name: string) => page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name, exact: true })
+const train = (page: Page) => page.getByRole("region", { name: "this train", exact: true })
 
 /** The clock stands still at NOW, and nothing comes from other sites: the map has no pictures. */
 async function prepare(page: Page) {
@@ -40,13 +42,11 @@ test("the page has no errors, and on a phone the map comes first and all of it f
   })
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto("/?from=thaltej&to=paldi")
-  const heading = page.getByRole("heading", { level: 1, name: "Ahmedabad metro" })
-  await expect(heading).toBeVisible()
   const answer = trip(page, "Thaltej", "Paldi")
-  await expect(answer.locator("summary")).toHaveCount(2) // two rides
-  for (const ride of await answer.locator("summary").all()) await ride.click()
+  expect((await map(page).boundingBox())!.y).toBeLessThan((await field(page, "From").boundingBox())!.y)
+  await expect(answer.locator("ol summary")).toHaveCount(2) // two rides
+  for (const ride of await answer.locator("ol summary").all()) await ride.click()
   await expect(answer.getByText("Gurukul Road")).toBeVisible()
-  expect((await map(page).boundingBox())!.y).toBeLessThan((await heading.boundingBox())!.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   expect(problems).toEqual([])
 })
@@ -56,9 +56,11 @@ test("on a wide screen the map fills the window beside the panel", async ({ page
   await page.goto("/")
   await expect(map(page).getByRole("button", { name: / Line/ })).toHaveCount(54)
   const box = (await map(page).boundingBox())!
-  const heading = (await page.getByRole("heading", { level: 1 }).boundingBox())!
-  expect(heading.x + heading.width).toBeLessThanOrEqual(box.x)
+  const search = (await field(page, "Metro station").boundingBox())!
+  expect(search.x + search.width).toBeLessThanOrEqual(box.x)
   expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height)
+  // the panel scrolls by itself, the page does not
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
   await expect(page.getByRole("main")).toContainText("Trains are placed by the timetable, not by GPS")
 })
 
@@ -69,8 +71,8 @@ test("a station chosen on the map shows its next trains, also after a reload", a
   await stationOnMap(page, "GIFT City").click()
   await expect(page).toHaveURL(/\/\?station=gift_city$/)
   await page.reload()
-  await expect(board(page, "GIFT City")).toContainText("Purple Line towards APMC")
-  await expect(board(page, "GIFT City")).toContainText(`4:17${NBSP}pmthen 5:08${NBSP}pm and 6:21${NBSP}pm`) // over an hour away: no countdown
+  await expect(board(page, "GIFT City")).toContainText("Towards APMC")
+  await expect(board(page, "GIFT City")).toContainText(`then 5:08${NBSP}pm and 6:21${NBSP}pm`) // over an hour away: no countdown
   await expect(board(page, "GIFT City")).toContainText(`Last train 7:13${NBSP}pm`)
 })
 
@@ -87,9 +89,12 @@ test("a station is found by a place near it or its Gujarati name, and Blue Line 
   await prepare(page)
   await page.goto("/")
   await field(page, "Metro station").fill("zydus")
-  await expect(page.getByRole("option")).toHaveText(["ThaltejZydus Hospital"])
+  await expect(page.getByRole("option").first()).toContainText("Zydus Hospital")
+  await expect(page.getByRole("option").first()).toContainText("Thaltej, about ")
   await page.keyboard.press("Enter")
-  const east = board(page, "Thaltej").getByRole("listitem").first()
+  await expect(page.getByRole("main")).toContainText("The station nearest to Zydus Hospital is Thaltej, about ")
+  await expect(map(page)).toContainText("Zydus Hospital")
+  const east = board(page, "Thaltej").getByRole("list", { name: "Blue Line" }).getByRole("listitem").first()
   await expect(east).toContainText(`in about 2${NBSP}minabout${NBSP}2:42${NBSP}pm`)
   await expect(east).toContainText(`then about 2:52${NBSP}pm and 3:02${NBSP}pm`)
   await expect(east).toContainText(`Every 10${NBSP}minLast train about${NBSP}11:02${NBSP}pm`)
@@ -105,7 +110,7 @@ test("a station is found by a place near it or its Gujarati name, and Blue Line 
   await expect(board(page, "Paldi")).toContainText("પાલડી")
 
   await field(page, "Metro station").fill("no such place")
-  await expect(page.getByRole("listbox")).toContainText("No metro station matches that")
+  await expect(page.getByRole("listbox")).toContainText("No station or place matches that")
   await page.keyboard.press("Escape")
   await expect(field(page, "Metro station")).toHaveValue("Paldi")
 })
@@ -118,7 +123,7 @@ test("the next train moves on by itself, and after the last one it is tomorrow's
     await page.clock.runFor(10_000)
   }
   await page.goto("/?station=paldi")
-  const north = board(page, "Paldi").getByRole("listitem").first()
+  const north = board(page, "Paldi").getByRole("list", { name: "Red Line" }).getByRole("listitem").first()
   await expect(north).toContainText(`in 9${NBSP}min2:49${NBSP}pm`)
   await expect(north).toContainText(`then 3:01${NBSP}pm`)
   await itIs("14:48")
@@ -132,20 +137,22 @@ test("the next train moves on by itself, and after the last one it is tomorrow's
 test("a trip between two stations has its trains, minutes, fare and steps, and can be turned round", async ({ page }) => {
   await prepare(page)
   await page.goto("/")
-  await page.getByRole("radio", { name: "Trip" }).click()
+  await menu(page, "Trip").click()
   await choose(page, "From", "thaltej")
   await choose(page, "To", "paldi")
   await expect(page).toHaveURL(/\/\?from=thaltej&to=paldi$/)
   const answer = trip(page, "Thaltej", "Paldi")
   await expect(answer.getByRole("heading", { name: `Next train in about 2${NBSP}min` })).toBeVisible()
-  await expect(answer).toContainText(/About\u00a02:42\u00a0pm, gets there about\u00a03:\d\d\u00a0pm/)
+  await expect(answer).toContainText("Blue Line towards Vastral Gam")
   await expect(answer).toContainText(`Every 10${NBSP}min`)
-  await expect(answer).toContainText(/About \d+\u00a0min, Thaltej to Paldi/)
-  await expect(answer).toContainText("₹15, or 10% less with a National Common Mobility Card")
+  await expect(answer.getByRole("button", { pressed: true })).toHaveText(/^about 2:42\u00a0pmabout \d+\u00a0minabout 3:\d\d\u00a0pm$/)
+  await expect(answer).toContainText("₹15")
+  await answer.getByRole("checkbox", { name: "I pay with a metro card (10% less)" }).check()
+  await expect(answer).toContainText("₹13.50")
   await expect(answer).toContainText(`Last train about${NBSP}11:02${NBSP}pm`)
   await expect(answer).not.toContainText(/saved|faster/i)
-  const steps = answer.getByRole("list", { name: "The metro trip, step by step" })
-  await expect(steps).toContainText("Change at Old High Court")
+  const steps = answer.getByRole("list", { name: "Your trip" })
+  await expect(steps).toContainText("Change atOld High Court")
   // the time at every stop on the way
   await steps.getByText("Blue Line towards Vastral Gam").click()
   await expect(steps.getByRole("listitem").filter({ hasText: /^Gurukul Road/ })).toHaveText(/^Gurukul Road2:4\d\u00a0pm$/)
@@ -154,6 +161,65 @@ test("a trip between two stations has its trains, minutes, fare and steps, and c
   await expect(trip(page, "Paldi", "Thaltej").getByRole("heading", { level: 2 })).toHaveText(`Next train in 9${NBSP}min`)
   await page.reload()
   await expect(trip(page, "Paldi", "Thaltej")).toBeVisible()
+  await expect(page.getByRole("checkbox")).toBeChecked() // the device remembers the card
+})
+
+test("another of the next trains can be chosen, and a link opens that very train", async ({ page, context }) => {
+  await prepare(page)
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.goto("/?from=paldi&to=apmc")
+  const answer = trip(page, "Paldi", "APMC")
+  const trains = answer.getByRole("button", { name: /\d+ min/ })
+  await expect(trains).toHaveCount(3)
+  await expect(trains.first()).toHaveAttribute("aria-pressed", "true")
+  const second = (await trains.nth(1).textContent())!.match(/^\d+:\d\d/)![0]
+  await trains.nth(1).click()
+  await expect(answer.getByRole("heading", { level: 2 })).toHaveText(/^Leaves in \d+\u00a0min$/)
+  await expect(answer.getByRole("list", { name: "Your trip" })).toContainText(second)
+  await answer.getByRole("button", { name: "Copy link to this trip" }).click()
+  await expect(answer.getByRole("button", { name: "Link copied" })).toBeVisible()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  expect(link).toMatch(/\/\?from=paldi&to=apmc&leave=2026-12-23T1[45]:\d\d$/)
+  await page.goto(link)
+  await expect(trains.first()).toContainText(second)
+
+  // later trains: from the one after these three on
+  const third = (await trains.nth(2).textContent())!.match(/^\d+:\d\d/)![0]
+  await answer.getByRole("button", { name: "Later trains" }).click()
+  await expect(trains.first()).not.toContainText(third)
+  await expect(page).toHaveURL(/leave=2026-12-23T/)
+})
+
+test("a trip can be asked for another day, to leave or to be there by a time", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?from=thaltej&to=paldi")
+  await expect(trip(page, "Thaltej", "Paldi")).toBeVisible()
+  await page.getByRole("radio", { name: "Arrive by" }).click()
+  await page.getByLabel("Day").fill("2026-12-26")
+  await page.getByLabel("Time").selectOption({ label: `10${NBSP}am` })
+  await expect(page).toHaveURL(/from=thaltej&to=paldi&arrive=2026-12-26T10:00$/)
+  const answer = trip(page, "Thaltej", "Paldi")
+  await expect(answer).toContainText(/Saturday,? 26 December/)
+  const arrival = (await answer.getByRole("button", { pressed: true }).textContent())!
+  expect(arrival).toMatch(/about (9:[345]\d|10)\u00a0am$/)
+  await page.getByLabel("Time").selectOption({ label: `5${NBSP}am` })
+  await expect(page.getByRole("main")).toContainText(`No train gets there by 5${NBSP}am on that day`)
+  await page.getByRole("radio", { name: "Leave now" }).click()
+  await expect(answer).toContainText("Next train in about")
+  // a holiday on the day of the trip
+  await page.goto("/?from=thaltej&to=paldi&leave=2027-01-14T09:00")
+  await expect(answer).toContainText("Uttarayan is a public holiday, so trains may run differently that day.")
+})
+
+test("someone who comes along is told where to meet and when to leave", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?from=thaltej&to=sector_1")
+  const answer = trip(page, "Thaltej", "Sector-1")
+  await answer.getByText("Travel together").click()
+  await choose(page, "They start at", "paldi")
+  await expect(answer.getByRole("status").last()).toContainText(/They leave Paldi [23]:\d\d\u00a0pm on the Red Line\..*Meet on the platform at .+\. This train leaves there about\u00a0\d:\d\d\u00a0pm\..*to Sector-1\./)
+  await choose(page, "They start at", "thaltej")
+  await expect(answer.getByRole("status").last()).toContainText("They get on this train at Thaltej")
 })
 
 test("a trip from the Blue Line to GIFT City names its few trains and says to leave earlier", async ({ page }) => {
@@ -162,7 +228,7 @@ test("a trip from the Blue Line to GIFT City names its few trains and says to le
   const answer = trip(page, "Thaltej", "GIFT City")
   await expect(answer).toContainText("Next train")
   await expect(answer).toContainText("Take an earlier Blue Line train")
-  await expect(answer).not.toContainText(/every/i) // not of the few trains that meet one to GIFT City
+  await expect(answer).not.toContainText(/every \d/i) // not of the few trains that meet one to GIFT City
   await expect(answer).toContainText(`From 10:18${NBSP}am to 4:06${NBSP}pm GMRC runs a bus between GNLU and GIFT City`)
   await page.goto("/?from=paldi&to=gift_city") // no Blue Line, no change
   await expect(trip(page, "Paldi", "GIFT City")).toContainText("No change")
@@ -226,10 +292,16 @@ test("a trip can start at the chosen station and end where the map is tapped", a
   await stationOnMap(page, "GIFT City").click()
   await expect(trip(page, "Paldi", "GIFT City")).toContainText("No change")
   // the station is still there on the way back, and so is the trip
-  await page.getByRole("radio", { name: "Station" }).click()
+  await menu(page, "Trains").click()
   await expect(board(page, "Paldi")).toBeVisible()
-  await page.getByRole("radio", { name: "Trip" }).click()
+  await menu(page, "Trip").click()
   await expect(trip(page, "Paldi", "GIFT City")).toBeVisible()
+  // the browser's back button goes the same way
+  await page.goBack()
+  await expect(board(page, "Paldi")).toBeVisible()
+  // the open stop of the menu, pressed again, starts over
+  await menu(page, "Trains").click()
+  await expect(page).toHaveURL(/:\d+\/$/)
 })
 
 test("the nearest station is found in the browser, and the position goes nowhere", async ({ page, context }) => {
@@ -281,7 +353,7 @@ test("the search and the lines are in the page itself, before any script", async
   await page.route("**/_next/static/chunks/*.js", (route) => void scripts.push(route)) // a slow phone: they come later
   await page.goto("/", { waitUntil: "commit" })
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(4)
-  await expect(page.getByRole("main")).toContainText("Thaltej Gam to Vastral Gam")
+  await expect(page.getByRole("main")).toContainText("Thaltej Gam, Vastral Gam")
   // what is typed meanwhile is searched for as soon as they arrive, typos included
   await field(page, "Metro station").click()
   await page.keyboard.type("paladi")
@@ -289,14 +361,14 @@ test("the search and the lines are in the page itself, before any script", async
   await Promise.all(scripts.map((route) => route.continue()))
   await expect(page.getByRole("option").first()).toContainText("Paldi")
   await page.keyboard.press("Enter")
-  await expect(board(page, "Paldi")).toContainText("Red Line towards APMC")
+  await expect(board(page, "Paldi")).toContainText("Towards APMC")
   await expect(page).toHaveURL(/\/\?station=paldi$/)
 
   // a link to a trip never shows the empty search first
   scripts.length = 0
   await page.route("**/_next/static/chunks/*.js", (route) => void scripts.push(route))
   await page.goto("/?from=thaltej&to=paldi", { waitUntil: "commit" })
-  await expect(page.getByRole("heading", { level: 1, name: "Ahmedabad metro" })).toBeVisible()
+  await expect(menu(page, "Trip")).toBeVisible()
   await expect(field(page, "Metro station")).toBeHidden()
   await page.unroute("**/_next/static/chunks/*.js")
   await Promise.all(scripts.map((route) => route.continue()))
@@ -345,7 +417,7 @@ test("before anything is chosen, the panel has all four lines at this hour", asy
   await page.goto("/")
   const lines = page.getByRole("main").getByRole("listitem")
   await expect(lines).toHaveCount(4)
-  await expect(lines.nth(0)).toContainText(new RegExp(`Blue Lineevery 10${NBSP}min\\d+ trainsThaltej Gam to Vastral Gam`))
+  await expect(lines.nth(0)).toContainText(new RegExp(`Blue Lineevery 10${NBSP}min\\d+${NBSP}trainsThaltej Gam, Vastral Gam`))
   await expect(lines.nth(1)).toContainText(`Red Lineevery 12${NBSP}min`)
   await expect(lines.nth(2)).toContainText(`Yellow Lineabout every 24${NBSP}min`)
   await expect(lines.nth(3)).toContainText(`A bus runs instead until 4:06${NBSP}pm`)
@@ -358,7 +430,7 @@ test("on the drawn lines, the trains are the ones on the map, and a stop or a tr
   await expect.poll(() => map(page).locator(".mf-train").count()).toBeGreaterThan(10)
   await expect(lines.locator(".train")).toHaveCount(await map(page).locator(".mf-train").count())
   await lines.nth(1).locator(".train").first().click()
-  await expect(page.getByRole("region", { name: "One train" })).toContainText("Red Line towards")
+  await expect(train(page)).toContainText("Red Line towards")
   await page.getByRole("button", { name: "Back to all lines" }).click()
   await lines.nth(1).locator("[data-name=Paldi]").click()
   await expect(board(page, "Paldi")).toBeVisible()
@@ -383,19 +455,23 @@ test("a train opens with its time at every stop, and closes again", async ({ pag
   await prepare(page)
   await page.goto("/?station=paldi")
   await board(page, "Paldi").getByRole("button", { name: "Show this train, Red Line towards APMC" }).click()
-  const train = page.getByRole("region", { name: "One train" })
-  await expect(train.getByRole("heading")).toHaveText("Red Line towards APMC")
-  await expect(train).toContainText("Placed by the timetable. The real train can be early or late.")
-  const stops = train.getByRole("list", { name: "Stops of this train" })
+  await expect(train(page).getByRole("heading")).toHaveText("Red Line towards APMC")
+  await expect(train(page)).toContainText("Placed by the timetable. The real train can be early or late.")
+  const stops = train(page).getByRole("list", { name: "this train" })
   await expect(stops.getByRole("listitem").last()).toHaveText(/^\d:\d\d\u00a0pmAPMC$/)
   await expect(stops.locator("[aria-current=step]")).toHaveCount(1)
   await expect(board(page, "Paldi")).toBeHidden()
-  await train.getByRole("button", { name: "Back to Paldi" }).click()
-  await expect(train).toHaveCount(0)
+  await train(page).getByRole("button", { name: "Back to Paldi" }).click()
+  await expect(train(page)).toHaveCount(0)
   await expect(board(page, "Paldi")).toBeVisible()
   await board(page, "Paldi").getByRole("button", { name: /^Show this train/ }).last().click()
   await stops.getByRole("button", { name: "APMC" }).click()
   await expect(board(page, "APMC")).toBeVisible()
+  // a train has a link of its own, and one that isn't running says so
+  await page.goto("/?train=no-such-train")
+  await expect(train(page)).toContainText("This train isn't running now.")
+  await train(page).getByRole("button", { name: "Back to all lines" }).click()
+  await expect(page.getByRole("main")).toContainText("The metro right now")
 })
 
 test("on a small phone, a tap on a station opens that station and not the one beside it", async ({ browser }) => {
@@ -416,7 +492,7 @@ test("on a small phone, a tap on a station opens that station and not the one be
     if (!(await board(page, name).isVisible())) wrong.push(name)
   }
   expect(wrong).toEqual([])
-  await expect(map(page).getByRole("button", { name: /^Reset map view/ })).toHaveCount(0) // the map stayed where it was
+  await expect(map(page).getByRole("button", { name: "Reset view" })).toHaveCount(0) // the map stayed where it was
   await page.close()
 })
 
@@ -430,7 +506,7 @@ test("the map says how many trains run, and a click on one opens it", async ({ p
   // between Koteshwar Road and Gandhinagar nothing stands beside a train
   const north = await trains.evaluateAll((all) => all.map((train) => train.getBoundingClientRect()).sort((a, b) => a.y - b.y)[0].toJSON())
   await page.mouse.click(north.x + north.width / 2, north.y + north.height / 2)
-  await expect(page.getByRole("region", { name: "One train" })).toContainText("Yellow Line")
+  await expect(train(page)).toContainText("Yellow Line")
   await page.getByRole("button", { name: "Back to all lines" }).click()
   await expect(page.getByRole("main")).toContainText("The metro right now")
 })
@@ -451,4 +527,95 @@ test("the trains move by the timetable, and none runs at night", async ({ page }
   await page.reload()
   await expect(map(page).getByRole("button", { name: "Paldi, Red Line" })).toBeVisible()
   await expect(trains).toHaveCount(0)
+})
+
+test("the daily trip is kept on the device, and its next train is on the start page", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/")
+  await menu(page, "Commute").click()
+  await choose(page, "Home", "paldi")
+  await choose(page, "Work or college", "thaltej")
+  await page.getByRole("button", { name: "Save" }).click()
+  const commute = page.getByRole("region", { name: "Your daily trip" })
+  await expect(commute.getByRole("heading", { level: 3 })).toHaveText(["Going home, Thaltej to Paldi", "Going there, Paldi to Thaltej"]) // it is after 1 pm
+  await expect(commute).toContainText(`Next train in about 2${NBSP}min`)
+  await page.goto("/")
+  await page.getByRole("button", { name: /^Going home, Thaltej/ }).click()
+  await expect(trip(page, "Thaltej", "Paldi")).toBeVisible()
+  await menu(page, "Commute").click()
+  await commute.getByRole("button", { name: "Delete" }).click()
+  await expect(commute.getByRole("button", { name: "Save" })).toBeDisabled()
+  expect(await page.evaluate(() => localStorage.getItem("metroflow-commute"))).toBeNull()
+})
+
+test("every page of the guide opens", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?view=guide")
+  const topics = page.getByRole("region", { name: "Guide" }).getByRole("button")
+  await expect(topics).toHaveCount(12)
+  for (let index = 0; index < 12; index++) {
+    const name = (await topics.nth(index).locator("span span").first().textContent())!
+    await topics.nth(index).click()
+    await expect(page.getByRole("region", { name, exact: true }).getByRole("heading", { level: 2 })).toBeFocused()
+    await page.goBack()
+  }
+  // the credits that the licences ask for
+  await page.goto("/?guide=about")
+  for (const name of ["Gujarat Metro (GMRC)", "© OpenStreetMap contributors"]) {
+    await expect(page.getByRole("main").getByRole("link", { name })).toBeVisible()
+  }
+})
+
+test("the guide has the fares, and leads to stations", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?guide=fares")
+  await choose(page, "From", "paldi")
+  await choose(page, "To", "thaltej")
+  await expect(page.getByRole("status").filter({ hasText: "Paldi to Thaltej" })).toContainText("₹15₹13.50 with a card")
+  await page.goto("/?guide=changing")
+  await page.getByRole("region", { name: "Changing trains" }).getByRole("button", { name: /GNLU/ }).click()
+  await expect(board(page, "GNLU")).toBeVisible()
+  // a place leads to its station and is marked on the map
+  for (let visit = 0; visit < 3; visit++) {
+    await page.goto("/?guide=places")
+    await expect(page.getByRole("button", { name: /Sterling Hospital/ })).toBeVisible()
+  }
+  await page.getByRole("button", { name: /Sterling Hospital/ }).click()
+  await expect(board(page, "Gurukul Road")).toBeVisible()
+  await expect(map(page)).toContainText("Sterling Hospital")
+  // the map goes in to the two of them, and back out again
+  await page.getByRole("button", { name: "Reset view" }).click()
+  await expect(page.getByRole("button", { name: "Reset view" })).toBeHidden()
+})
+
+test("the page speaks Gujarati and Hindi, on the map too, and remembers it", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?station=paldi")
+  await expect(board(page, "Paldi")).toBeVisible()
+  await page.getByRole("button", { name: "ગુજરાતી" }).click()
+  await expect(board(page, "પાલડી")).toContainText("કોટેશ્વર રોડ")
+  await expect(page.locator("html")).toHaveAttribute("lang", "gu")
+  await page.reload()
+  await expect(board(page, "પાલડી")).toBeVisible()
+  await expect(page.locator(".mf-metro-stop", { hasText: "પાલડી" })).toHaveCount(1)
+  await page.goto("/?from=thaltej&to=sector_1")
+  await expect(page.getByRole("main")).toContainText(`આશરે 2${NBSP}મિનિટમાં`)
+  await page.getByRole("button", { name: "हिन्दी" }).click()
+  await expect(page.getByRole("main")).toContainText("थलतेज")
+  await page.getByRole("button", { name: "English" }).click()
+  await expect(trip(page, "Thaltej", "Sector-1")).toBeVisible()
+})
+
+test("on a phone the guide has the whole screen, the menu stays in reach, and nothing is wider than 320 px", async ({ page }) => {
+  await prepare(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  for (const path of ["/", "/?station=old_high_court", "/?view=commute", "/?guide=hours", "/?guide=places", "/?guide=about"]) {
+    await page.goto(path)
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible()
+    await expect(menu(page, "Guide")).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320)
+  }
+  await expect(map(page)).toBeHidden()
+  await menu(page, "Trains").click()
+  await expect(stationOnMap(page, "Paldi")).toBeInViewport()
 })

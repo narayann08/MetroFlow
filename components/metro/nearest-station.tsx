@@ -8,29 +8,26 @@
 
 import { LocateFixed } from "lucide-react"
 import { type Position, useMyPosition } from "@/hooks/use-my-position"
-import { aboutDistance, NBSP } from "@/lib/format"
+import { useText } from "@/hooks/use-text"
 import { nearestOfAll } from "@/lib/metro-nearest"
 
-/** "about 500 m", "about 1.8 km", and whole kilometres for someone in another city. */
-function farAway(metres: number): string {
-  return metres < 10_000 ? aboutDistance(metres) : `about ${Math.round(metres / 1000).toLocaleString("en-IN")}${NBSP}km`
-}
-
 export function NearestStation({ onFound }: { onFound: (stationId: string, here: Position) => void }) {
-  const { isAsking, message, find } = useMyPosition((here) => {
-    const { station, metres } = nearestOfAll(here.lat, here.lon)
-    onFound(station.id, here)
-    return `${station.name} is the nearest, ${farAway(metres)} away in a straight line.`
-  }, "Search for a station, or choose one on the map.")
+  const text = useText()
+  const { isAsking, answer, find } = useMyPosition((here) => {
+    const nearest = nearestOfAll(here.lat, here.lon)
+    onFound(nearest.station.id, here)
+    return nearest
+  })
 
   return (
     <>
-      <button type="button" className="btn btn-quiet px-3 pointer-coarse:h-11" aria-label={isAsking ? "Finding your position" : "Nearest station"} onClick={find}>
-        <LocateFixed className={isAsking ? "size-4 animate-spin motion-reduce:animate-none" : "size-4"} strokeWidth={2} aria-hidden />
-        Nearest
+      <button type="button" className="btn btn-primary btn-tall" aria-label={isAsking ? text.findingYou : text.nearestStation} onClick={find}>
+        <LocateFixed className={isAsking ? "size-[18px] animate-spin motion-reduce:animate-none" : "size-[18px]"} strokeWidth={2} aria-hidden />
+        {text.nearest}
       </button>
-      <p role="status" className="col-span-2 text-sm leading-5 text-on-ink-soft">
-        {message?.text}
+      <p role="status" className="col-span-2 text-sm leading-5 text-soft empty:hidden">
+        {answer?.kind === "problem" && `${text.noPosition[answer.problem]} ${text.searchInstead}`}
+        {answer?.kind === "found" && `${text.nearestIs(text.name(answer.found.station), text.distance(answer.found.metres))}${answer.isRough ? ` ${text.roughPosition}` : ""}`}
       </p>
     </>
   )

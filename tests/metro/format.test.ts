@@ -1,19 +1,21 @@
 /**
- * format.test.ts: times and distances as people say them.
+ * format.test.ts: times and fares as people say them.
  */
 
 import { expect, test } from "vitest"
-import { aboutDistance, clock, escapeHtml, minutesUntil } from "../../lib/format"
+import { addMinutes, clock, escapeHtml, minutesUntil, rupees } from "../../lib/format"
 
 test("times are said the 12-hour way", () => {
   expect([clock("00:00"), clock("06:05"), clock("12:00"), clock("18:30")]).toEqual(["12\u00a0am", "6:05\u00a0am", "12\u00a0pm", "6:30\u00a0pm"])
   expect(minutesUntil("15:05", "14:40")).toBe(25)
 })
 
-test("distances are rounded, and never nothing", () => {
-  expect([aboutDistance(3), aboutDistance(518), aboutDistance(1026), aboutDistance(1840)]).toEqual([
-    ...["about 50\u00a0m", "about 500\u00a0m", "about 1\u00a0km", "about 1.8\u00a0km"],
-  ])
+test("minutes added to a time stay on the same day", () => {
+  expect([addMinutes("10:58", 5), addMinutes("08:02", -3), addMinutes("23:40", 60), addMinutes("00:01", -3)]).toEqual(["11:03", "07:59", "23:59", "00:00"])
+})
+
+test("a fare has paise only when there are some", () => {
+  expect([rupees(15), rupees(13.5)]).toEqual(["₹15", "₹13.50"])
 })
 
 test("a name with HTML in it stays text", () => {

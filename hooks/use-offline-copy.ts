@@ -15,7 +15,7 @@ function ownFiles(): string[] {
 }
 
 async function keepCopy() {
-  await import("@/components/metro/metro-map-inner") // the map comes last
+  await Promise.all([import("@/components/metro/metro-map-inner"), import("@/lib/places")]) // these come last
   await document.fonts.load(`1em ${getComputedStyle(document.body).fontFamily}`, "\u20b9") // the fares' sign is in a file of its own
   await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
   const { active } = await navigator.serviceWorker.ready

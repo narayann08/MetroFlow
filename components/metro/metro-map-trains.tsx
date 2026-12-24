@@ -16,11 +16,13 @@ import { useMap } from "react-leaflet"
 import type { ComingTrain } from "@/components/metro/metro-map"
 import { sizeAt, TRAIN } from "@/components/metro/metro-map-sizes"
 import { useOnScreen } from "@/hooks/use-on-screen"
+import { useText } from "@/hooks/use-text"
 import { timeIst } from "@/lib/dates"
-import { minutesUntil, NBSP } from "@/lib/format"
+import { minutesUntil } from "@/lib/format"
 import { LINES, type LineId } from "@/lib/metro-lines"
 import { trainRun } from "@/lib/metro-run"
 import { trainsAt, type MetroTrain, type TrackPoint } from "@/lib/metro-trains"
+import type { Text } from "@/lib/words"
 
 const PANE = "metro-trains"
 const STEP_MS = 1000 // the same as the slide in globals.css
@@ -51,6 +53,7 @@ interface Chosen {
   tripParts: TripPart[]
   trainId: string | null
   coming: ComingTrain[]
+  text: Text
 }
 
 /** Trains on the trip's own track stay strong, the others fade. */
@@ -64,13 +67,14 @@ function isOnTrip(train: MetroTrain, parts: TripPart[]): boolean {
 }
 
 /** "Red Line towards APMC" and "Paldi in 1 min". */
-export function describeTrain({ id, line, towards, isStopped, nextStop }: MetroTrain): [string, string] {
-  const name = `${LINES[line].name} towards ${towards}`
-  if (isStopped) return [name, `At ${nextStop}`]
+export function describeTrain({ id, line, towards, isStopped, nextStop }: MetroTrain, text: Text): [string, string] {
+  const name = text.ride(text.lines[line], text.ends(towards))
+  const stop = text.ends(nextStop)
+  if (isStopped) return [name, text.at(stop)]
   const moment = new Date()
   const run = trainRun(id, moment)
   const minutes = run ? minutesUntil(run.stops[run.at].time, timeIst(moment)) : 0
-  return [name, minutes > 0 ? `${nextStop} in ${minutes}${NBSP}min` : `${nextStop} in under a minute`]
+  return [name, `${stop} ${minutes > 0 ? text.inMinutes(minutes, false) : text.underAMinute}`]
 }
 
 /** From the point on the track to the middle of the train beside it, in pixels. */
@@ -99,7 +103,7 @@ function setText(node: Element | null, text: string) {
 }
 
 /** The ring and the label of the chosen train, the minutes on the ones that are coming, and the fading on a trip. */
-function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, coming }: Chosen) {
+function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, coming, text }: Chosen) {
   const element = entry.marker.getElement()
   if (!element) return
   const { train, turn } = entry
@@ -111,8 +115,8 @@ function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, coming }: C
 
   const minutes = arrival ? minutesUntil(arrival.time, timeIst()) : 0
   const [tag, label] = [element.querySelector("b"), element.querySelector("span")]
-  setText(tag, arrival ? (minutes > 0 ? `${minutes}${NBSP}min` : "now") : "")
-  const [name, next] = isChosen ? describeTrain(train) : ["", ""]
+  setText(tag, arrival ? (minutes > 0 ? text.minutes(minutes) : text.now) : "")
+  const [name, next] = isChosen ? describeTrain(train, text) : ["", ""]
   setText(label && label.firstElementChild, name)
   setText(label && label.lastElementChild, next)
   if (!label || (!isChosen && !arrival)) return
@@ -180,18 +184,19 @@ export function MetroTrains({
   trainId,
   coming,
   onCount,
-}: Chosen & {
+}: Omit<Chosen, "text"> & {
   trainsRef: RefObject<Map<string, TrainMarker>>
   /** Told how many trains run, whenever that changes. */
   onCount: (count: number) => void
 }) {
   const map = useMap()
+  const text = useText()
   const container = useRef<HTMLElement | null>(map.getContainer())
   const isOnScreen = useOnScreen(container)
   const isTabOpen = useSyncExternalStore(watchTab, () => !document.hidden)
   const isRunning = isOnScreen && isTabOpen
   const isZooming = useRef(false)
-  const chosen = useRef<Chosen>({ tripParts, trainId, coming })
+  const chosen = useRef<Chosen>({ tripParts, trainId, coming, text })
 
   // above the stations, below the labels
   useEffect(() => {
@@ -221,10 +226,10 @@ export function MetroTrains({
 
   // a new choice shows at once, without a stop in the slide
   useEffect(() => {
-    chosen.current = { tripParts, trainId, coming }
+    chosen.current = { tripParts, trainId, coming, text }
     trainsRef.current.forEach((entry) => dress(map, entry, chosen.current))
     placeTags(map, trainsRef.current, coming)
-  }, [map, trainsRef, tripParts, trainId, coming])
+  }, [map, trainsRef, tripParts, trainId, coming, text])
 
   useEffect(() => {
     const pane = map.getPane(PANE)

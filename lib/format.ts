@@ -1,5 +1,5 @@
 /**
- * format.ts: how times, fares and distances are written on screen.
+ * format.ts: how times and fares are written on screen.
  */
 
 /** Keeps a number and its unit on one line: "8 pm", "12 min", "250 m". */
@@ -22,15 +22,6 @@ export const capital = (text: string) => text.charAt(0).toUpperCase() + text.sli
 
 /** 15 -> "₹15", 13.5 -> "₹13.50". */
 export const rupees = (amount: number) => `₹${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
-
-/**
- * 518 -> "about 500 m", 1026 -> "about 1 km": a straight line between two places. To the
- * nearest 50 m, because the way there is longer than the line anyway.
- */
-export function aboutDistance(metres: number): string {
-  if (metres >= 975) return `about ${Math.round(metres / 100) / 10}${NBSP}km`
-  return `about ${Math.max(50, Math.round(metres / 50) * 50)}${NBSP}m`
-}
 
 /** Makes a text safe inside HTML we write ourselves (Leaflet's markers). React does this by itself. */
 export function escapeHtml(text: string): string {

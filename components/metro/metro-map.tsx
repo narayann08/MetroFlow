@@ -6,6 +6,7 @@
  */
 
 import dynamic from "next/dynamic"
+import { useText } from "@/hooks/use-text"
 import type { MetroLeg } from "@/lib/metro-trip"
 import type { Station } from "@/lib/metro/metroData"
 import { PanelErrorBoundary } from "@/components/states/panel-error-boundary"
@@ -18,6 +19,8 @@ export interface MetroMapProps {
   trip: { from: Station; legs: MetroLeg[] } | null
   /** The visitor's own position, once they asked for the nearest station. */
   here: { lat: number; lon: number } | null
+  /** The place that was searched for. */
+  place: { lat: number; lon: number; name: string } | null
   /** The train the page is showing. */
   trainId: string | null
   onSelectTrain: (trainId: string) => void
@@ -37,9 +40,10 @@ const MetroMapInner = dynamic(() => import("./metro-map-inner"), {
 })
 
 export function MetroMap(props: MetroMapProps) {
+  const text = useText()
   return (
     // `relative z-0` keeps Leaflet's high z-index panes below the header
-    <div className="relative z-0 h-full w-full" role="region" aria-label="Map of the metro">
+    <div className="relative z-0 h-full w-full" role="region" aria-label={text.map}>
       <PanelErrorBoundary title="The metro map could not load">
         <MetroMapInner {...props} />
       </PanelErrorBoundary>

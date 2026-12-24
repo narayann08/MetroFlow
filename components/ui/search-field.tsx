@@ -2,37 +2,36 @@
 
 /**
  * search-field.tsx: a field that finds one thing in a list by typing part of its name, such as a
- * metro station. Follows the ARIA combobox pattern: arrow keys, Enter to choose, Escape to close. At rest the field shows what is chosen. The list
- * opens on a click or a key, not on focus: the browser gives the focus back by itself when the
- * visitor returns to the window, and the list would cover what is below it.
+ * metro station. Follows the ARIA combobox pattern: arrow keys, Enter to choose, Escape to close.
+ * At rest the field shows what is chosen. The list opens on a click or a key, not on focus: the
+ * browser gives the focus back by itself when the visitor returns to the window, and the list
+ * would cover what is below it.
  */
 
 import { Search, X } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import type { Found } from "@/lib/search"
 import { cn } from "@/lib/utils"
 
-export function SearchField({
-  label,
-  isLabelHidden = false,
-  placeholder,
-  value,
-  hasFocus = false,
-  search,
-  nothingFound,
-  onChange,
-}: {
+interface SearchFieldProps {
   label: string
-  isLabelHidden?: boolean
+  /** Above the field, inside it at the left, or only for screen readers. */
+  labelAt?: "above" | "inside" | "hidden"
   placeholder: string
-  value: Found | null
+  /** What is chosen, as the field shows it. */
+  value: { id: string; name: string } | null
   /** Start in this field, ready to type. */
   hasFocus?: boolean
   /** What matches the typed text, best first. With nothing typed, everything there is to choose. */
   search: (query: string) => Found[]
+  /** The small sign before a name in the list. */
+  signOf: (found: Found) => ReactNode
   nothingFound: string
+  clearLabel: string
   onChange: (id: string | null) => void
-}) {
+}
+
+export function SearchField({ label, labelAt = "above", placeholder, value, hasFocus = false, search, signOf, nothingFound, clearLabel, onChange }: SearchFieldProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -72,6 +71,13 @@ export function SearchField({
     else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight
   }, [activeIndex, isOpen, query])
 
+  function open() {
+    if (isOpen) return
+    setIsOpen(true)
+    // a phone's keyboard takes the lower half: the field goes up, over the map
+    if (window.matchMedia("(pointer: coarse)").matches) inputRef.current?.scrollIntoView({ block: "start" })
+  }
+
   function close() {
     setIsOpen(false)
     setQuery(null)
@@ -93,8 +99,6 @@ export function SearchField({
       if (isOpen) setActive(next >= options.length ? 0 : next < 0 ? options.length - 1 : next)
       setIsOpen(true)
     } else if (event.key === "Enter") {
-      // with the list closed, Enter belongs to the form the field stands in, if there is one
-      if (!isOpen && inputRef.current?.form) return
       event.preventDefault()
       if (options[activeIndex]) choose(options[activeIndex].id)
       else if (query === null) close()
@@ -104,12 +108,20 @@ export function SearchField({
   }
 
   return (
-    <div className={cn("min-w-0", !isLabelHidden && "grid grid-cols-[minmax(40px,auto)_minmax(0,1fr)] items-center gap-x-1")}>
-      <label htmlFor={id} className={isLabelHidden ? "sr-only" : "text-[15px]"}>
-        {label}
-      </label>
+    <div className="min-w-0">
+      {labelAt !== "inside" && (
+        <label htmlFor={id} className={labelAt === "hidden" ? "sr-only" : "mb-1 block text-sm leading-5 text-soft"}>
+          {label}
+        </label>
+      )}
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+        {labelAt === "inside" ? (
+          <label htmlFor={id} className="absolute inset-y-0 left-3.5 flex items-center pt-[3px] text-[15px] text-soft">
+            {label}
+          </label>
+        ) : (
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" strokeWidth={2} aria-hidden />
+        )}
         <input
           ref={inputRef}
           id={id}
@@ -135,11 +147,11 @@ export function SearchField({
           onFocus={(event) => event.currentTarget.select()} // typing replaces what is chosen
           onClick={(event) => {
             if (query === null) event.currentTarget.select() // iPhones drop the selection made on focus
-            setIsOpen(true)
+            open()
           }}
           onBlur={close}
           onKeyDown={onKeyDown}
-          className={cn("field pl-9 text-ellipsis pointer-coarse:h-11", text !== "" && "pr-11")}
+          className={cn("field scroll-mt-[calc(var(--header)+36px)] text-ellipsis", labelAt === "inside" ? "pl-[72px]" : "pl-10", value && "font-semibold", text !== "" && "pr-11")}
         />
         {text !== "" && (
           <button
@@ -150,10 +162,10 @@ export function SearchField({
               onChange(null)
               inputRef.current?.focus()
             }}
-            aria-label={`Clear ${label}`}
-            className="absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-colors pointer-coarse:right-0 pointer-coarse:size-11 hover:bg-muted hover:text-foreground"
+            aria-label={clearLabel}
+            className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground pointer-coarse:size-11"
           >
-            <X className="size-4" strokeWidth={1.75} aria-hidden />
+            <X className="size-[18px]" strokeWidth={2} aria-hidden />
           </button>
         )}
         {isOpen && (
@@ -164,9 +176,10 @@ export function SearchField({
             aria-label={label}
             tabIndex={-1} // a scrolling list is a Tab stop of its own, but this one closes when the field loses focus
             onMouseDown={(event) => event.preventDefault()} // dragging its scrollbar must not close it
-            className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-md border border-border bg-card p-1 text-left text-foreground shadow-[var(--shadow-float)]"
+            // as wide as the panel (cqw): the field may stand beside a button
+            className="animate-pop absolute top-full left-0 z-20 w-[100cqw] mt-1.5 max-h-[min(380px,50svh)] overflow-y-auto rounded-lg border border-border-strong bg-card p-1 text-left shadow-[var(--shadow-float)]"
           >
-            {options.length === 0 && <li className="px-3 py-3 text-[13px] text-muted-foreground">{nothingFound}</li>}
+            {options.length === 0 && <li className="px-3 py-3 text-[15px] text-soft">{nothingFound}</li>}
             {options.map((option, index) => (
               <li
                 key={option.id}
@@ -179,14 +192,18 @@ export function SearchField({
                   choose(option.id)
                 }}
                 onMouseMove={() => setActive(index)}
-                className={cn(
-                  "flex h-10 cursor-pointer items-center justify-between gap-3 rounded-sm px-3 text-[15px] pointer-coarse:h-11",
-                  index === activeIndex && "bg-muted",
-                )}
+                className={cn("flex min-h-[52px] cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5", index === activeIndex && "bg-muted")}
               >
-                <span className="shrink-0">{option.name}</span>
-                <span lang={option.detailLang} className="min-w-0 flex-1 truncate text-right text-[13px] text-muted-foreground">
-                  {option.detail}
+                <span className="grid w-5 shrink-0 place-items-center text-muted-foreground" aria-hidden>
+                  {signOf(option)}
+                </span>
+                <span className="min-w-0 pt-[3px] leading-5">
+                  <span className="block truncate text-[16px] font-semibold">{option.name}</span>
+                  {option.detail && (
+                    <span lang={option.detailLang} className="block truncate text-sm text-soft">
+                      {option.detail}
+                    </span>
+                  )}
                 </span>
               </li>
             ))}

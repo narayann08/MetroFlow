@@ -5,6 +5,7 @@
  */
 
 import { lineBetween } from "@/components/metro/line-mark"
+import { useText } from "@/hooks/use-text"
 import { LINES } from "@/lib/metro-lines"
 import type { StripTrain } from "@/lib/metro-strip"
 import type { Station } from "@/lib/metro/metroData"
@@ -24,6 +25,7 @@ interface LineStripProps {
 }
 
 export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, onTrain }: LineStripProps) {
+  const text = useText()
   const last = stops.length - 1
   /** The colour of the track to the next stop: a train to Gandhinagar goes on from the Red to the Yellow Line. */
   const colors = stops.slice(1).map((stop, index) => LINES[lineBetween(stops[index], stop)].color)
@@ -42,7 +44,7 @@ export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, 
               key={stop.id}
               type="button"
               tabIndex={-1}
-              data-name={stop.name}
+              data-name={text.name(stop)}
               style={{ left: percent(index / last), width: `min(28px, ${percent(1 / last)})`, "--place": index / last } as React.CSSProperties}
               onClick={() => onStation(stop.id)}
             />

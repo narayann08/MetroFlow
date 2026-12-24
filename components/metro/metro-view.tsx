@@ -1,68 +1,34 @@
 "use client"
 
 /**
- * metro-view.tsx: the page at work: the map, and beside it the panel with one station's next
- * trains, one trip or one train. The address holds the station or the trip
- * (use-metro-choice.ts), and the times move on by themselves. The page opens with the search and
- * the lines; the timetable (metro-times.ts) and the map, which are large, are loaded next to
- * each other right after.
+ * metro-view.tsx: the page at work: the map, and beside it the panel with the trains of a station,
+ * a trip, the daily trip or the guide. The address holds what is shown (use-metro-link.ts), and the
+ * times move on by themselves. The page opens with the search and the lines; the timetable
+ * (metro-times.ts) and the map, which are large, are loaded next to each other right after.
  */
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { Suspense, useEffect, useMemo, useState } from "react"
+import { MainNav } from "@/components/layout/main-nav"
 import { LinesList } from "@/components/metro/lines-list"
 import { MetroFrame } from "@/components/metro/metro-frame"
 import { MetroMap } from "@/components/metro/metro-map"
-import { HolidayNote } from "@/components/metro/metro-steps"
 import { NearestStation } from "@/components/metro/nearest-station"
-import { StationPicker } from "@/components/metro/station-picker"
-import { TripFields, type TripEnds } from "@/components/metro/trip-fields"
-import { AddressWatcher, useMetroChoice, type MetroMode } from "@/components/metro/use-metro-choice"
-import { Segmented, type SegmentOption } from "@/components/ui/segmented"
+import { HolidayNote } from "@/components/metro/notes"
+import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
+import { TripFields, type TripEnds, WhenFields } from "@/components/metro/trip-fields"
+import { AddressWatcher, useMetroLink } from "@/components/metro/use-metro-link"
+import { usePanelMoves } from "@/components/metro/use-panel-moves"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useCommute } from "@/hooks/use-commute"
+import type { Position } from "@/hooks/use-my-position"
 import { useNowIst } from "@/hooks/use-now-ist"
 import { useIsOffline, useOfflineCopy } from "@/hooks/use-offline-copy"
+import { useText } from "@/hooks/use-text"
 import { useTodayIst } from "@/hooks/use-today-ist"
 import { publicHoliday } from "@/lib/holidays"
-import { readMetroLink } from "@/lib/metro-link"
+import { readMetroLink, type Topic, type View, type When } from "@/lib/metro-link"
+import type { MetroTrip } from "@/lib/metro-trip"
 import { stations } from "@/lib/metro/metroData"
-import { SITE_NAME } from "@/lib/site"
-
-const MODES: SegmentOption<MetroMode>[] = [
-  { value: "station", label: "Station" },
-  { value: "trip", label: "Trip" },
-]
-
-/** What was just chosen stops this far above the lower edge. */
-const EDGE_PX = 16
-
-const stationOf = (id: string | null) => (id ? stations[id] : null)
-
-/** What scrolls: the panel, or the page itself on an upright phone. */
-function scrollerOf(answer: Element | null): Element {
-  const panel = answer?.closest("[data-panel]")
-  return panel && getComputedStyle(panel).overflowY === "auto" ? panel : document.documentElement
-}
-
-/**
- * After the visitor's own choice, bring what to read first (data-first) into view, just inside
- * the lower edge: on a phone that keeps as much of the map in sight as there is room for.
- */
-function scrollToAnswer(answer: Element | null) {
-  const first = answer?.querySelector("[data-first]")
-  if (!first) return
-  const scroller = scrollerOf(answer)
-  const edge = scroller === document.documentElement ? window.innerHeight : scroller.getBoundingClientRect().bottom
-  const top = Math.max(0, scroller.scrollTop + first.getBoundingClientRect().bottom - edge + EDGE_PX)
-  scroller.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
-}
-
-function Hint({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="text-[15px] leading-6" data-first>
-      {children}
-    </p>
-  )
-}
 
 type MetroTimes = typeof import("@/components/metro/metro-times")
 
@@ -80,244 +46,284 @@ function useMetroTimes(): MetroTimes | null {
 /** The room of a board or a trip until the timetable has arrived. */
 function AnswerLoading() {
   return (
-    <div className="space-y-3 pt-5" aria-busy="true" aria-label="Loading the metro times">
-      <Skeleton className="h-7 w-40" />
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-24 w-full" />
+    <div className="space-y-3" aria-busy="true" aria-label={useText().loadingTimes}>
+      <Skeleton className="h-9 w-48" />
+      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-28 w-full" />
     </div>
   )
 }
 
+const stationOf = (id: string | null) => (id ? stations[id] : null)
+const NO_TRAINS = new Set<string>()
+
 export function MetroView() {
+  const text = useText()
   const times = useMetroTimes()
   useOfflineCopy(times !== null)
   const isOffline = useIsOffline()
   const today = useTodayIst()
   const now = useNowIst()
   const holiday = today && publicHoliday(today)
-  const choice = useMetroChoice()
-  const { mode } = choice
-  const [station, from, to] = [stationOf(choice.station), stationOf(choice.from), stationOf(choice.to)]
-  const [here, setHere] = useState<{ lat: number; lon: number } | null>(null)
+  const { link, open, adjust, switchView } = useMetroLink()
+  const { view, when, train, topic } = link
+  const [station, from, to] = [stationOf(link.station), stationOf(link.from), stationOf(link.to)]
+  const [commute] = useCommute()
+
+  /** Where the visitor is, once they asked for the nearest station. */
+  const [here, setHere] = useState<Position | null>(null)
+  /** The place by which a station was found. */
+  const [place, setPlace] = useState<ChosenPlace | null>(null)
   /** The station someone tried to put at both ends of the trip. */
   const [twice, setTwice] = useState<string | null>(null)
-  /** Goes up with every station chosen by hand: "Nearest station" starts afresh, and its late answer changes nothing. */
+  /** Goes up with every station chosen by hand: "Nearest" starts afresh, and its late answer changes nothing. */
   const [handPicks, setHandPicks] = useState(0)
   const [focusOn, setFocusOn] = useState<"from" | "to" | null>(null)
+  /** One of the next trains, chosen by when it leaves. It counts until another trip is asked for. */
+  const [chosen, setChosen] = useState<{ trip: string; departs: string } | null>(null)
 
-  const trip = useMemo(() => (times && from && to && today && now ? times.metroTrip(from.id, to.id, today, now) : null), [times, from, to, today, now])
-  const shownTrip = useMemo(() => (from && trip ? { from, legs: trip.legs } : null), [from, trip])
+  const tripName = [link.from, link.to, when?.kind, when?.date, when?.time].join()
+  const trip = useMemo((): MetroTrip | null => {
+    if (!times || !today || !now) return null
+    if (view === "commute" && commute) {
+      const [way] = times.waysOf(commute, now)
+      return times.metroTrip(way.from.id, way.to.id, today, now)
+    }
+    if (view !== "trip" || !link.from || !link.to) return null
+    const next = times.metroTripAt(link.from, link.to, when, today, now)
+    const index = next && chosen?.trip === tripName ? next.next.indexOf(chosen.departs) : -1
+    return next && index !== -1 ? times.withTrain(next, index) : next
+    // `when` is a new object after every change of the address, tripName says the same in words
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [times, view, commute, tripName, chosen, today, now])
+  const tripOnMap = useMemo(() => {
+    if (!trip) return null
+    const start = view === "commute" && commute && now && times ? times.waysOf(commute, now)[0].from : stationOf(link.from)
+    return start && { from: start, legs: trip.legs }
+  }, [trip, view, commute, now, times, link.from])
 
   const board = useMemo(
-    () => (times && mode === "station" && station && today && now ? times.stationBoard(station.id, today, now) : []),
-    [times, mode, station, today, now],
+    () => (times && view === "trains" && link.station && today && now ? times.stationBoard(link.station, today, now) : []),
+    [times, view, link.station, today, now],
   )
   /** The trains to wait for: they carry their minutes on the map. */
   const coming = useMemo(() => {
-    if (trip) return trip.isNextDay ? [] : [{ trainId: trip.legs[0].trainId, time: trip.next[0] }]
+    if (trip) return trip.isNextDay || (when && when.date !== today) ? [] : [{ trainId: trip.legs[0].trainId, time: trip.legs[0].departs }]
     return board.filter((row) => !row.isNextDay).map((row) => ({ trainId: row.trainId, time: row.next[0] }))
-  }, [board, trip])
+  }, [board, trip, when, today])
   const running = useMemo(
-    () => new Set(times && today && now ? times.trainsAt(new Date(`${today}T${now}:00+05:30`)).map((train) => train.id) : []),
+    () => (times && today && now ? new Set(times.trainsAt(new Date(`${today}T${now}:00+05:30`)).map(({ id }) => id)) : NO_TRAINS),
     [times, today, now],
   )
 
-  /** The train the panel shows instead of the station or the trip, which come back when it closes. */
-  const [trainId, setTrainId] = useState<string | null>(null)
-  /** Where the keyboard goes once the panel has changed. */
-  const moveFocus = useRef<(() => void) | null>(null)
-  /** Where the keyboard was before the train, and how far down the panel. */
-  const beforeTrain = useRef<{ element: Element | null; top: number }>({ element: null, top: 0 })
-
-  const answer = useRef<HTMLDivElement>(null)
-  const hasPicked = useRef(false)
-  useEffect(() => {
-    if (!hasPicked.current || !times) return
-    hasPicked.current = false
-    scrollToAnswer(answer.current)
-  }, [station, from, to, trainId, times])
+  const { content, plan, showAnswer, remember } = usePanelMoves([times !== null, view, link.station, link.from, link.to, train, topic].join())
   // from here on the page shows what the address says (lib/first-paint.ts)
   useEffect(() => {
     delete document.documentElement.dataset.linked
   }, [])
-  useEffect(() => {
-    moveFocus.current?.()
-    moveFocus.current = null
-  }, [station, trainId])
-
-  const focusHeading = () => answer.current?.querySelector("h2")?.focus({ preventScroll: true })
 
   function openTrain(id: string) {
-    if (id === trainId) return scrollToAnswer(answer.current)
-    if (trainId === null) beforeTrain.current = { element: document.activeElement, top: scrollerOf(answer.current).scrollTop }
-    hasPicked.current = true
-    moveFocus.current = focusHeading
-    setTrainId(id)
+    if (id === train) return showAnswer()
+    if (!train) remember()
+    plan("answer", true)
+    open({ ...link, train: id })
   }
 
   /** Back to the station or the trip, just as it was left. */
   function closeTrain() {
-    moveFocus.current = () => {
-      const { element, top } = beforeTrain.current
-      if (element instanceof HTMLElement && element !== document.body && element.isConnected) element.focus({ preventScroll: true })
-      else focusHeading()
-      scrollerOf(answer.current).scrollTo({ top, behavior: "instant" })
-    }
-    setTrainId(null)
+    plan("back", true)
+    open({ ...link, train: null })
   }
 
-  function openStation(id: string | null) {
+  function openStation(id: string | null, takesFocus = false) {
     setTwice(null)
-    setTrainId(null)
-    if (id !== null && id === choice.station) return scrollToAnswer(answer.current) // it is there already
-    hasPicked.current = id !== null
-    choice.showStation(id)
+    if (id !== null && id === link.station && view === "trains" && !train) return showAnswer()
+    plan(id === null ? null : "answer", takesFocus)
+    open({ station: id })
   }
 
-  function pickStation(id: string | null) {
+  function pickStation(id: string | null, found: ChosenPlace | null = null) {
     setHandPicks((picks) => picks + 1)
+    setPlace(found)
     openStation(id)
   }
 
-  /** The address is ahead of `choice` for a moment, so two quick choices don't undo each other. */
-  function pickTrip(ends: TripEnds) {
-    setTrainId(null)
+  /** From a button that is gone afterwards: the keyboard goes on from the station's name. */
+  function leadTo(id: string, found: ChosenPlace | null = null) {
+    setHandPicks((picks) => picks + 1)
+    setPlace(found)
+    openStation(id, true)
+  }
+
+  /** The address is ahead of `link` for a moment, so two quick choices don't undo each other. */
+  function pickTrip(ends: TripEnds, found: ChosenPlace | null = null) {
     const before = readMetroLink(window.location.search)
-    const { from: fromId, to: toId } = { ...before, ...ends }
-    const isTwice = fromId !== null && fromId === toId
-    setTwice(isTwice ? stations[fromId].name : null)
-    if (isTwice || (fromId === before.from && toId === before.to)) return scrollToAnswer(answer.current) // the trip stays as it was
-    hasPicked.current = fromId !== null && toId !== null // with one end empty, the map is still needed
-    choice.showTrip(fromId, toId)
+    const next = { from: before.from, to: before.to, ...ends }
+    const isTwice = next.from !== null && next.from === next.to
+    setTwice(isTwice ? next.from : null)
+    if (isTwice) return
+    if (found) setPlace(found)
+    // with one end empty, the map is still needed
+    plan(next.from !== null && next.to !== null ? "answer" : null)
+    open({ view: "trip", ...next, when: before.when })
   }
 
   /** From the buttons under a station: one end is known, the other field gets the keyboard. */
   function startTrip(ends: TripEnds) {
     const isTouch = window.matchMedia("(pointer: coarse)").matches // there the keyboard would cover the map
     setFocusOn(isTouch ? null : ends.from ? "to" : "from")
-    pickTrip(ends)
-    hasPicked.current = true // the buttons are far down, the fields and the map are not
+    setTwice(null)
+    plan("top")
+    open({ view: "trip", ...ends })
   }
 
   /** A tap on the map fills the empty end of a trip. Otherwise it shows that station's trains. */
   function tapStation(id: string) {
     const at = readMetroLink(window.location.search)
-    if (mode === "trip" && !at.from) pickTrip({ from: id })
-    else if (mode === "trip" && !at.to) pickTrip({ to: id })
+    if (view === "trip" && !at.from) pickTrip({ from: id })
+    else if (view === "trip" && !at.to) pickTrip({ to: id })
     else pickStation(id)
   }
 
-  /** From the stops of a train, whose list is gone afterwards. */
-  function openStop(id: string) {
-    moveFocus.current = focusHeading
-    pickStation(id)
+  function openTrip(fromId: string, toId: string, next: When | null) {
+    plan("top", true)
+    open({ from: fromId, to: toId, when: next })
   }
 
-  function switchMode(next: MetroMode) {
-    setTrainId(null)
+  function openView(next: View) {
     setTwice(null)
     setFocusOn(null)
-    choice.switchMode(next)
+    plan("top")
+    switchView(next)
   }
 
-  const tripHint = from
-    ? "Now choose where you get off, here or on the map."
-    : to
-      ? "Now choose where you start, here or on the map."
-      : "Choose where you start and where you get off, here or on the map."
-  const backLabel = mode === "trip" ? (shownTrip ? "Back to the trip" : "Back to your trip") : station ? `Back to ${station.name}` : "Back to all lines"
-  // half a trip shows its one end like a chosen station
-  const selectedId = mode === "station" ? choice.station : shownTrip ? null : (choice.from ?? choice.to)
+  function openTopic(next: Topic | null) {
+    plan("top", true)
+    open({ view: "guide", topic: next })
+  }
 
-  const hasAnswer = (mode === "station" && station !== null) || (from !== null && to !== null)
+  // half a trip shows its one end like a chosen station
+  const selectedId = view === "trains" ? link.station : view === "trip" && !trip ? (link.from ?? link.to) : null
+  const hasTrip = view === "trip" && from !== null && to !== null
+  const backLabel = text.backTo(view === "trip" && (from || to) ? text.thisTrip : view === "trains" && station ? text.name(station) : text.allLines)
+  const mark = place && [link.station, link.from, link.to].includes(place.stationId) ? place : null
+  const tripHint = text.tripHints[from ? "to" : to ? "from" : "both"]
+
+  function answer() {
+    if (view === "trains" && !station) {
+      return (
+        <div className="metro-start space-y-5">
+          <p className="text-[15px] leading-6 text-soft" data-first>
+            {text.startHint}
+          </p>
+          {times && today && now && <times.CommuteGlance date={today} time={now} onTrip={openTrip} />}
+          {times && today && now ? <times.LinesNow date={today} time={now} onStation={pickStation} onTrain={openTrain} /> : <LinesList figures={null} />}
+        </div>
+      )
+    }
+    if (view === "trip" && !hasTrip) return <p className="text-[16px] leading-6">{tripHint}</p>
+    if (!times || !today || !now) return <AnswerLoading />
+    if (view === "commute") return <times.CommutePanel date={today} time={now} onTrip={openTrip} />
+    if (view === "guide") return <times.GuidePanel key={topic} topic={topic} today={today} station={link.station ?? "old_high_court"} onTopic={openTopic} onStation={leadTo} />
+    if (view === "trains" && station) {
+      return (
+        <times.StationPanel
+          station={station}
+          rows={board}
+          date={today}
+          time={now}
+          running={running}
+          onShowTrain={openTrain}
+          onStation={leadTo}
+          onTripFrom={() => startTrip({ from: station.id })}
+          onTripTo={() => startTrip({ to: station.id })}
+        />
+      )
+    }
+    if (!trip || !from || !to) return when && <p className="text-[16px] leading-6">{text.noTrainBy(text.said(when.time, false))}</p>
+    return (
+      <times.TripAnswer
+        trip={trip}
+        from={from}
+        to={to}
+        when={when}
+        today={today}
+        time={now}
+        running={running}
+        onChoose={(index) => setChosen({ trip: tripName, departs: trip.next[index] })}
+        onShowTrain={openTrain}
+        onWhen={(next) => adjust({ ...link, when: next })}
+      />
+    )
+  }
 
   return (
     <MetroFrame
+      menu={<MainNav view={view} onChange={openView} />}
+      hasMap={view === "trains" || view === "trip"}
       map={
         <MetroMap
           selectedId={selectedId}
           onSelect={tapStation}
-          trip={shownTrip}
+          trip={tripOnMap}
           here={here}
-          trainId={trainId}
+          place={mark}
+          trainId={train}
           onSelectTrain={openTrain}
           coming={coming}
         />
-      }
-      controls={
-        <div className="metro-start mt-4 space-y-3">
-          <Segmented options={MODES} value={mode} onChange={switchMode} label="What to show" className="pointer-coarse:[&_[role=radio]]:h-11" />
-          {mode === "station" ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              <StationPicker label="Metro station" isLabelHidden placeholder="Search station or place" value={station} onChange={pickStation} />
-              <NearestStation
-                key={handPicks}
-                onFound={(id, position) => {
-                  setHere(position)
-                  openStation(id)
-                }}
-              />
-            </div>
-          ) : (
-            <TripFields from={from} to={to} focusOn={focusOn} onChange={pickTrip} />
-          )}
-        </div>
       }
     >
       <Suspense>
         <AddressWatcher />
       </Suspense>
+      <h1 className="sr-only">{text.title}</h1>
       <p role="status" className="sr-only">
-        {mode === "station" && station ? `Showing ${station.name}` : ""}
-        {mode === "trip" ? (from && to ? `Showing the trip from ${from.name} to ${to.name}` : tripHint) : ""}
+        {view === "trains" && station && text.openStation(text.name(station))}
+        {view === "trip" && (hasTrip ? text.fareOfTrip(text.name(from), text.name(to)) : tripHint)}
       </p>
-      <div ref={answer}>
-        {twice && (
-          <p role="alert" className="py-4 text-[15px] leading-6 text-warning">
-            {twice} can&apos;t be both the start and the end. Choose another station.
-          </p>
-        )}
-        {isOffline && (
-          <p role="status" className="py-4 text-[15px] leading-6 text-warning">
-            You have no internet. The times, the trips and the trains work without it, only the streets on the map are missing.
-          </p>
-        )}
-        {holiday && (
-          <div className="py-3">
-            <HolidayNote holiday={holiday} isToday />
-          </div>
-        )}
-        {times && trainId && <times.TrainPanel key={trainId} trainId={trainId} backLabel={backLabel} onBack={closeTrain} onStation={openStop} />}
+      <div ref={content} className="@container space-y-4">
+        {times && train && <times.TrainPanel key={train} trainId={train} backLabel={backLabel} onBack={closeTrain} onStation={leadTo} />}
         {/* hidden, not gone: on the way back it is as it was */}
-        <div hidden={trainId !== null}>
-          {hasAnswer && !(times && now) ? (
-            <AnswerLoading />
-          ) : mode === "station" && station && times && now ? (
-            <times.StationPanel
-              station={station}
-              rows={board}
-              time={now}
-              running={running}
-              onShowTrain={openTrain}
-              onStation={openStop}
-              onTripFrom={() => startTrip({ from: station.id })}
-              onTripTo={() => startTrip({ to: station.id })}
-            />
-          ) : from && to && trip && times && now ? (
-            <times.TripAnswer trip={trip} from={from} to={to} time={now} running={running} onShowTrain={openTrain} />
-          ) : (
-            <div className="metro-start space-y-6 pt-5">
-              <Hint>{mode === "station" ? "Choose a station on the map, or search for one, to see its next trains. Press a train to follow it." : tripHint}</Hint>
-              {!from && !to && (times && today && now ? <times.LinesNow date={today} time={now} onStation={pickStation} onTrain={openTrain} /> : <LinesList figures={null} />)}
+        <div hidden={train !== null} className="space-y-4">
+          {view === "trains" && (
+            <div className="metro-start grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+              <StationPicker label={text.stationLabel} labelAt="hidden" placeholder={text.searchPlaceholder} value={station} onChange={pickStation} />
+              <NearestStation
+                key={handPicks}
+                onFound={(id, position) => {
+                  setHere(position)
+                  setPlace(null)
+                  openStation(id)
+                }}
+              />
             </div>
           )}
+          {view === "trip" && <TripFields from={from} to={to} focusOn={focusOn} onChange={pickTrip} />}
+          {view === "trip" && today && now && <WhenFields when={when} today={today} now={now} onChange={(next) => adjust({ ...link, when: next })} />}
+          {twice && (
+            <p role="alert" className="text-[15px] leading-6 text-warning">
+              {text.twice(text.name(stations[twice]))}
+            </p>
+          )}
+          {mark && <p className="text-[15px] leading-6 text-soft">{text.placeNote(mark.name, text.name(stations[mark.stationId]), text.distance(mark.metres))}</p>}
+          {isOffline && (
+            <p role="status" className="text-[15px] leading-6 text-warning">
+              {text.offline}
+            </p>
+          )}
+          {holiday && view !== "guide" && <HolidayNote holiday={holiday} isToday />}
+          {answer()}
         </div>
       </div>
-      <p className="mt-auto pt-8 text-[13px] leading-5 text-muted-foreground">
-        Trains are placed by the timetable, not by GPS. GMRC prints exact times only for trains to and from Gandhinagar and GIFT City. Other
-        Red Line trains can be a minute or two off. For the Blue Line it prints only how often trains run, so our times there are worked out
-        from that and say &quot;about&quot;. Timetable and fares: Gujarat Metro (GMRC). {SITE_NAME} is not connected to GMRC.
-      </p>
+      {view !== "guide" && (
+        <p className="mt-auto pt-8 text-sm leading-5 text-muted-foreground">
+          {text.sources}{" "}
+          <button type="button" className="link" onClick={() => openTopic("about")}>
+            {text.allSources}
+          </button>
+        </p>
+      )}
     </MetroFrame>
   )
 }

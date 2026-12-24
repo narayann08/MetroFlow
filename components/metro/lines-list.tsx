@@ -7,6 +7,7 @@
 import { LineMark } from "@/components/metro/line-mark"
 import { LineStrip } from "@/components/metro/line-strip"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useText } from "@/hooks/use-text"
 import { LINE_IDS, type LineId } from "@/lib/metro-lines"
 import type { StripTrain } from "@/lib/metro-strip"
 import { type Station, stations } from "@/lib/metro/metroData"
@@ -32,17 +33,18 @@ interface LinesListProps {
 }
 
 export function LinesList({ figures, onStation, onTrain }: LinesListProps) {
+  const text = useText()
   return (
     <section>
-      <h2 tabIndex={-1} className="sign text-[19px]">
-        The metro right now
+      <h2 tabIndex={-1} className="sign text-[22px]">
+        {text.metroNow}
       </h2>
-      <ul className="readout mt-4 space-y-4" aria-busy={figures === null}>
+      <ul className="readout mt-3 divide-y divide-border" aria-busy={figures === null}>
         {LINE_IDS.map((line) => {
           const now = figures?.[line]
           const stops = STOPS[line]
           return (
-            <li key={line}>
+            <li key={line} className="py-3.5">
               <div className="flex items-baseline justify-between gap-3 text-[15px] leading-6">
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
                   <LineMark line={line} />
@@ -53,9 +55,9 @@ export function LinesList({ figures, onStation, onTrain }: LinesListProps) {
               {now?.whyNone && <p className="mt-1 text-sm leading-5 text-soft">{now.whyNone}</p>}
               <LineStrip stops={stops} trains={now?.trains ?? []} isRing={isChange} onStation={onStation} onTrain={onTrain} />
               <p className="flex justify-between gap-3 text-sm leading-5 text-soft">
-                <span>{stops[0].name}</span>
-                <span className="sr-only"> to </span>
-                <span>{stops[stops.length - 1].name}</span>
+                <span>{text.name(stops[0])}</span>
+                <span className="sr-only">, </span>
+                <span>{text.name(stops[stops.length - 1])}</span>
               </p>
             </li>
           )

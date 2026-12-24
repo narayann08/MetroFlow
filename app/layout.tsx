@@ -1,11 +1,10 @@
 /**
- * layout.tsx: the typeface, and the footer under every page. The header is in the pages: beside the
- * map it stands above the panel only.
+ * layout.tsx: the typeface, and what every page has. The header is in the pages, because the menu
+ * in it belongs to the page with the map.
  */
 
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
-import { SiteFooter } from "@/components/layout/site-footer"
 import { FIRST_PAINT_SCRIPT } from "@/lib/first-paint"
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/site"
 import "./globals.css"
@@ -39,13 +38,14 @@ export const viewport: Viewport = {
   themeColor: "#0f2f38",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover", // the menu reaches under the bar at the lower edge of an iPhone
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // the script below adds to this element before React compares it
     <html lang="en" className={`${anek.variable} ${anekGujarati.variable}`} suppressHydrationWarning>
-      <body className="flex min-h-dvh flex-col bg-background font-sans text-[15px] text-foreground antialiased">
+      <body className="min-h-dvh bg-card font-sans text-[15px] text-foreground antialiased">
         <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_SCRIPT }} />
         <a
           href="#main-content"
@@ -53,8 +53,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         >
           Skip to content
         </a>
-        <div className="flex-1">{children}</div>
-        <SiteFooter />
+        {children}
       </body>
     </html>
   )

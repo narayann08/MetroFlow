@@ -10,6 +10,7 @@ import { useEffect, type RefObject } from "react"
 import { useMap } from "react-leaflet"
 import { meantBy } from "@/components/metro/metro-map-pointer"
 import { describeTrain, shiftInside, trainOnMap, type TrainMarker } from "@/components/metro/metro-map-trains"
+import { useText } from "@/hooks/use-text"
 import { escapeHtml } from "@/lib/format"
 
 const REFRESH_MS = 1000
@@ -25,6 +26,7 @@ export function TrainLabel({
   trainId: string | null
 }) {
   const map = useMap()
+  const words = useText()
 
   useEffect(() => {
     const container = map.getContainer()
@@ -43,7 +45,7 @@ export function TrainLabel({
       }
       const { middle, halfHeight } = trainOnMap(map, entry)
       const at = map.containerPointToLatLng(middle)
-      const html = describeTrain(entry.train)
+      const html = describeTrain(entry.train, words)
         .map((line) => `<span>${escapeHtml(line)}</span>`)
         .join("")
       if (!map.hasLayer(label)) label.setLatLng(at).addTo(map)
@@ -84,7 +86,7 @@ export function TrainLabel({
       container.removeAttribute("data-on-train")
       label.remove()
     }
-  }, [map, trainsRef, trainId])
+  }, [map, trainsRef, trainId, words])
 
   return null
 }

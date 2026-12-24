@@ -5,7 +5,7 @@
  * track, the 54 stations, and the trains where the timetable has them.
  *
  * A station is a button: click, tap or Enter chooses it. A train can be clicked or tapped too.
- * The ends of the lines and the stations to change at are always named, the rest as soon as
+ * The ends of the lines and the stations to change at are named first, the rest as soon as
  * there is room.
  * With a trip, its part of the track stands out and everything else fades.
  * Loaded only via metro-map.tsx (ssr: false).
@@ -23,17 +23,19 @@ import { meantBy, watchFinger } from "@/components/metro/metro-map-pointer"
 import { sizeAt, sizeStyle, type Size } from "@/components/metro/metro-map-sizes"
 import { FollowTrain, MetroTrains, type TrainMarker, type TripPart } from "@/components/metro/metro-map-trains"
 import { WheelZoomAfterClick } from "@/components/metro/wheel-zoom-after-click"
+import { useText } from "@/hooks/use-text"
 import { escapeHtml } from "@/lib/format"
 import { LINE_IDS, LINES, type LineId } from "@/lib/metro-lines"
 import { linePath, trackThrough } from "@/lib/metro-trains"
 import { stations as stationsById, type Station } from "@/lib/metro/metroData"
 import { lineStations } from "@/lib/metro/segmentTimings"
 import { cn } from "@/lib/utils"
+import type { Text } from "@/lib/words"
 
 const STATIONS = Object.values(stationsById)
 const TRACKS = LINE_IDS.map((id) => ({ id, path: linePath(id) }))
 const LINE_ENDS = new Set(LINE_IDS.flatMap((id) => [lineStations[id][0], lineStations[id][lineStations[id].length - 1]]))
-/** The names that are always there: where you change first, then the ends of the lines. */
+/** The names that come first: where you change first, then the ends of the lines. */
 const MAIN_STATIONS = [...STATIONS.filter((station) => station.isInterchange), ...STATIONS.filter((station) => !station.isInterchange && LINE_ENDS.has(station.id))]
 const NETWORK = L.latLngBounds([...TRACKS.flatMap(({ path }) => path), ...STATIONS.map((station) => station.coordinates)])
 
@@ -46,7 +48,7 @@ const networkFrame = (): L.FitBoundsOptions => ({
   paddingBottomRight: [SIDE_ROOM, 44],
 })
 const TRIP_FRAME: L.FitBoundsOptions = { paddingTopLeft: [SIDE_ROOM, 60], paddingBottomRight: [SIDE_ROOM, 60], maxZoom: 15 }
-const HERE_NAME = "You are here"
+const PLACE_FRAME: L.FitBoundsOptions = { padding: [72, 72], maxZoom: 14.5 }
 const EDGE_ROOM: L.PointExpression = [56, 56] // a chosen station closer to the edge than this is moved in
 const MAX_ZOOM = 16 // closer up, our lines lie beside the track on the map
 
@@ -102,11 +104,11 @@ function keyToTrip(key: string): Trip | null {
 const nameStyle = ({ x, y, growX, growY }: NamePlace, middle: string) =>
   `left:calc(${middle} + ${x}px);top:calc(${middle} + ${y}px);translate:${(growX - 1) * 50}% ${(growY - 1) * 50}%`
 
-function stationIcon(station: Station, place: NamePlace | null, size: Size, isSelected: boolean, isFaded: boolean): L.DivIcon {
+function stationIcon(station: Station, text: Text, place: NamePlace | null, size: Size, isSelected: boolean, isFaded: boolean): L.DivIcon {
   const hit = size === "far" || size === "tiny" ? 20 : 30 // far out, a bigger one would lie over its neighbours
   const ring = station.isInterchange ? "var(--foreground)" : LINES[station.lines[0]].color
-  const name = escapeHtml(station.name)
-  const lines = station.lines.map((line) => LINES[line].name).join(" and ")
+  const name = escapeHtml(text.name(station))
+  const lines = station.lines.map((line) => text.lines[line]).join(` ${text.and} `)
   return L.divIcon({
     className: "mf-metro-stop",
     iconSize: [hit, hit],
@@ -134,7 +136,8 @@ const StationMarker = memo(function StationMarker({
   onSelect: (stationId: string) => void
 }) {
   const markerRef = useRef<L.Marker>(null)
-  const icon = useMemo(() => stationIcon(station, place, size, isSelected, isFaded), [station, place, size, isSelected, isFaded])
+  const text = useText()
+  const icon = useMemo(() => stationIcon(station, text, place, size, isSelected, isFaded), [station, text, place, size, isSelected, isFaded])
   // clicks go to the map, which knows the nearest station (Taps); a key is always for this one
   const eventHandlers = useMemo(
     (): L.LeafletEventHandlerFnMap => ({
@@ -167,46 +170,50 @@ const StationMarker = memo(function StationMarker({
   )
 })
 
-/** All stations and the visitor's own position. Which names fit is worked out again after every zoom. */
+/** A dot that is no station: where the visitor is, or the place that was searched for. */
+function Spot({ spot, place }: { spot: Named; place: NamePlace | undefined }) {
+  const icon = useMemo(
+    () => place && L.divIcon({ className: "mf-here", iconSize: [0, 0], html: `<i></i><b style="${nameStyle(place, "0px")}">${escapeHtml(spot.name)}</b>` }),
+    [place, spot],
+  )
+  return icon && <Marker position={spot.coordinates} icon={icon} interactive={false} keyboard={false} zIndexOffset={1500} />
+}
+
+/** All stations, the visitor's own position and a searched place. Which names fit is worked out again after every zoom. */
 function Stations({
   zoom,
   trip,
-  here,
+  spots,
   selectedId,
   onSelect,
 }: {
   zoom: number
   trip: Trip | null
-  here: Named | null
+  spots: Named[]
   selectedId: string | null
   onSelect: (stationId: string) => void
 }) {
   const map = useMap()
+  const text = useText()
   const size = sizeAt(zoom)
   const onTrip = useMemo(() => new Set(trip?.stops.map((stop) => stop.id)), [trip])
   const places = useMemo(() => {
+    const named = (station: Station): Named => ({ ...station, name: text.name(station) })
     const selected = STATIONS.filter((station) => station.id === selectedId)
-    // on a trip only its own stations are named: where it starts, where to change and where it ends come first
-    const main = trip ? trip.main : MAIN_STATIONS
-    const dots = here ? [...STATIONS, here] : STATIONS
     return placeNames({
       map,
       zoom,
-      always: [...new Set([...selected, ...main, ...(here ? [here] : [])])],
-      ifRoom: zoom >= NAMES_ZOOM ? (trip?.stops ?? STATIONS) : [],
-      gap: (station) => nameGap(station, size) + (station.id === selectedId || station.id === here?.id ? 5 : 0),
+      // on a trip only its own stations are named: always where it starts, where to change and where it ends
+      always: [...[...selected, ...(trip?.main ?? [])].map(named), ...spots],
+      main: trip ? [] : MAIN_STATIONS.map(named),
+      ifRoom: zoom >= NAMES_ZOOM ? (trip?.stops ?? STATIONS).map(named) : [],
+      gap: (station) => nameGap(station, size) + (station.id === selectedId || spots.includes(station) ? 5 : 0),
       padding: ({ id }) => (id === selectedId ? 7 : 0),
-      around: dots,
+      around: [...STATIONS, ...spots],
       ...NETWORK_NAMES,
       ...(trip && { paths: trip.parts.map(({ track }) => track), within: trip.bounds }), // a faded line may lie under a name
     })
-  }, [map, zoom, size, trip, here, selectedId])
-
-  const herePlace = here && places.get(here.id)
-  const hereIcon = useMemo(
-    () => herePlace && L.divIcon({ className: "mf-here", iconSize: [0, 0], html: `<i></i><b style="${nameStyle(herePlace, "0px")}">${HERE_NAME}</b>` }),
-    [herePlace],
-  )
+  }, [map, zoom, size, trip, spots, selectedId, text])
 
   // the chosen station's name once more, above the trains, so that none covers it
   const chosen = selectedId ? stationsById[selectedId] : null
@@ -218,9 +225,9 @@ function Stations({
       L.divIcon({
         className: "mf-chosen",
         iconSize: [0, 0],
-        html: `<b style="${nameStyle(chosenPlace, "0px")}" data-main="${!!chosen.isInterchange}" aria-hidden="true">${escapeHtml(chosen.name)}</b>`,
+        html: `<b style="${nameStyle(chosenPlace, "0px")}" data-main="${!!chosen.isInterchange}" aria-hidden="true">${escapeHtml(text.name(chosen))}</b>`,
       }),
-    [chosen, chosenPlace],
+    [chosen, chosenPlace, text],
   )
 
   return (
@@ -240,7 +247,9 @@ function Stations({
         )
       })}
       {chosen && chosenIcon && <Marker position={chosen.coordinates} icon={chosenIcon} pane="tooltipPane" interactive={false} keyboard={false} />}
-      {here && hereIcon && <Marker position={here.coordinates} icon={hereIcon} interactive={false} keyboard={false} zIndexOffset={1500} />}
+      {spots.map((spot) => (
+        <Spot key={spot.id} spot={spot} place={places.get(spot.id)} />
+      ))}
     </>
   )
 }
@@ -266,21 +275,25 @@ function Taps({
   return null
 }
 
-const bringIn = (map: L.Map, at: L.LatLngExpression) =>
-  map.panInside(at, { padding: EDGE_ROOM, animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches })
+const canGlide = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+const bringIn = (map: L.Map, at: L.LatLngExpression) => map.panInside(at, { padding: EDGE_ROOM, animate: canGlide() })
 
 /**
  * What the map shows: the whole network, or the trip. It frames it again when the trip
  * changes, on "Reset view", and when the map's own size changes, unless the visitor moved it.
+ * A searched place counts as such a move: the map goes in to the place and its station.
  */
 function Framing({
   trip,
   selectedId,
+  place,
   resetToken,
   onMovedChange,
 }: {
   trip: Trip | null
   selectedId: string | null
+  place: MetroMapProps["place"]
   resetToken: number
   onMovedChange: (isMoved: boolean) => void
 }) {
@@ -309,13 +322,14 @@ function Framing({
       else map.fitBounds(NETWORK, { ...networkFrame(), animate })
     }
     // the map opens in place; only a later change glides there
-    frame(!isFirst.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    frame(!isFirst.current && canGlide())
     isFirst.current = false
 
     // Leaflet only watches the window, but the page can also change the map's size
     const observer = new ResizeObserver(() => {
       const { clientWidth, clientHeight } = map.getContainer()
-      if (map.getSize().equals([clientWidth, clientHeight])) return
+      // no size at all: on a phone the guide hides the map
+      if (clientWidth === 0 || map.getSize().equals([clientWidth, clientHeight])) return
       isOwnMove.current = true
       map.invalidateSize({ animate: false })
       isOwnMove.current = false
@@ -333,6 +347,15 @@ function Framing({
     const station = selectedId ? stationsById[selectedId] : undefined
     if (station && isMoved.current) bringIn(map, station.coordinates)
   }, [map, selectedId])
+
+  // the station beside the place is the chosen one
+  useEffect(() => {
+    const station = selectedId ? stationsById[selectedId] : undefined
+    if (!place || !station) return
+    map.invalidateSize({ animate: false }) // on a phone the map may have been hidden until now
+    isOwnMove.current = false
+    map.fitBounds(L.latLngBounds([[place.lat, place.lon], station.coordinates]), { ...PLACE_FRAME, animate: canGlide() })
+  }, [map, place, selectedId])
 
   useEffect(() => {
     const container = map.getContainer()
@@ -382,10 +405,12 @@ export default function MetroMapInner({
   onSelect,
   trip: tripShown,
   here,
+  place,
   trainId = null,
   onSelectTrain = NOTHING,
   coming = NONE_COMING,
 }: MetroMapProps) {
+  const text = useText()
   const [zoom, setZoom] = useState(11)
   const [isMoved, setIsMoved] = useState(false)
   const [resetToken, setResetToken] = useState(0)
@@ -394,8 +419,11 @@ export default function MetroMapInner({
   const tripKey = tripToKey(tripShown)
   const trip = useMemo(() => keyToTrip(tripKey), [tripKey])
   const parts = trip?.parts ?? NO_PARTS
-  const { lat, lon } = here ?? {}
-  const hereDot = useMemo((): Named | null => (lat === undefined || lon === undefined ? null : { id: "here", name: HERE_NAME, coordinates: [lat, lon] }), [lat, lon])
+  const spots = useMemo((): Named[] => {
+    const visitor = here && { id: "here", name: text.youAreHere, coordinates: [here.lat, here.lon] as [number, number] }
+    const searched = place && { id: "place", name: place.name, coordinates: [place.lat, place.lon] as [number, number] }
+    return [visitor, searched].flatMap((spot) => spot ?? [])
+  }, [here, place, text])
 
   return (
     // the sizes and the fading are in globals.css, by these two attributes
@@ -434,9 +462,9 @@ export default function MetroMapInner({
         {parts.map(({ line, track }) => (
           <Polyline key={`${tripKey}-${line}`} positions={track} color={LINES[line].color} className="mf-rail mf-rail-trip" interactive={false} />
         ))}
-        <Framing trip={trip} selectedId={selectedId} resetToken={resetToken} onMovedChange={setIsMoved} />
+        <Framing trip={trip} selectedId={selectedId} place={place} resetToken={resetToken} onMovedChange={setIsMoved} />
         <ZoomWatcher onZoom={setZoom} />
-        <Stations zoom={zoom} trip={trip} here={hereDot} selectedId={selectedId} onSelect={onSelect} />
+        <Stations zoom={zoom} trip={trip} spots={spots} selectedId={selectedId} onSelect={onSelect} />
         <MetroTrains trainsRef={trainsRef} tripParts={parts} trainId={trainId} coming={coming} onCount={setTrainCount} />
         <FollowTrain trainsRef={trainsRef} trainId={trainId} />
         <TrainLabel trainsRef={trainsRef} trainId={trainId} />
@@ -444,7 +472,7 @@ export default function MetroMapInner({
       </MapContainer>
       {trainCount !== null && (
         <p className="on-ink readout pointer-events-none absolute top-3 right-3 z-[1000] flex h-9 items-center rounded-md px-3 pt-[3px] text-[15px] font-medium">
-          {trainCount === 0 ? "No trains running now" : `${trainCount} ${trainCount === 1 ? "train" : "trains"} running, by the timetable`}
+          {trainCount === 0 ? text.noneRunning : text.running(trainCount)}
         </p>
       )}
       {isMoved && (
@@ -452,10 +480,9 @@ export default function MetroMapInner({
           type="button"
           onClick={() => setResetToken((token) => token + 1)}
           className={cn(MAP_BUTTON, "animate-pop absolute right-3 bottom-8 z-[1000]")}
-          aria-label={trip ? "Reset map view to show the whole trip" : "Reset map view to show the whole metro"}
         >
           <LocateFixed className="-mt-[3px] size-4" strokeWidth={2} aria-hidden />
-          Reset view
+          {text.resetView}
         </button>
       )}
     </div>

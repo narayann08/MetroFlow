@@ -1,10 +1,11 @@
 /**
- * station-sign.tsx: the name board of a station, in the colour of its line: the name in both
- * scripts, and the line running on to the stations at both sides, which can be pressed. Where
- * lines meet, each one has its own band.
+ * station-sign.tsx: the name board of a station, with its name in all three scripts like on the
+ * platform, and the band of a line through it, which leads to the stations on both sides.
  */
 
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import type { CSSProperties } from "react"
+import { useText } from "@/hooks/use-text"
 import { LINES, type LineId } from "@/lib/metro-lines"
 import { type Station, stations } from "@/lib/metro/metroData"
 import { lineStations } from "@/lib/metro/segmentTimings"
@@ -15,53 +16,55 @@ export const boardStyle = (line: LineId) => ({ "--board": LINES[line].color, bac
 /** To the edges of the panel, whose sides have this much room (metro-frame.tsx). */
 export const BOARD = "-mx-4 px-4 sm:-mx-6 sm:px-6 [--side:16px] sm:[--side:24px]"
 
-function Neighbour({ station, onStation }: { station: Station | undefined; onStation: (id: string) => void }) {
-  if (!station) return <span />
+/** The name large in the page's language, the other two under it. */
+export function StationSign({ station }: { station: Station }) {
+  const text = useText()
+  const names = [
+    { lang: "en", name: station.name },
+    { lang: "gu", name: station.nameGu },
+    { lang: "hi", name: station.nameHi },
+  ]
   return (
-    <button type="button" className="board-link min-w-0 text-left last:text-right pointer-coarse:min-h-11" onClick={() => onStation(station.id)}>
-      {station.name}
-    </button>
+    <div>
+      <h2 tabIndex={-1} className="sign text-[32px] outline-none sm:text-[36px]">
+        {text.name(station)}
+      </h2>
+      <p className="mt-0.5 flex flex-wrap gap-x-4 text-[17px] leading-6 text-soft">
+        {names.map(({ lang, name }) => lang !== text.language && name && (
+          <span key={lang} lang={lang}>
+            {name}
+          </span>
+        ))}
+      </p>
+    </div>
   )
 }
 
-/** The line through this station. At its first or last station it stops there. */
-function Band({ line, station, onStation }: { line: LineId; station: Station; onStation: (id: string) => void }) {
+/** The line through this station. At its first or last station it leads one way only. */
+export function LineBand({ line, station, onStation }: { line: LineId; station: Station; onStation: (id: string) => void }) {
+  const text = useText()
   const ids = lineStations[line]
   const index = ids.indexOf(station.id)
   const [before, after] = [stations[ids[index - 1]], stations[ids[index + 1]]]
   return (
-    <div role="group" aria-label={`${LINES[line].name}, the next stations`}>
-      <div className="board-line -mx-[var(--side)]" aria-hidden>
-        <span style={{ left: before ? 0 : "50%", right: after ? 0 : "50%" }} />
-        {before && <i style={{ left: "calc(var(--side) + 7px)" }} />}
-        <i data-here="true" style={{ left: "50%" }} />
-        {after && <i style={{ left: "calc(100% - var(--side) - 7px)" }} />}
-      </div>
-      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 text-[15px] leading-5">
-        <Neighbour station={before} onStation={onStation} />
-        <span className="font-semibold">{LINES[line].name}</span>
-        <Neighbour station={after} onStation={onStation} />
-      </div>
+    <div role="group" aria-label={text.nextStations(text.lines[line])} className={`${BOARD} band`} style={boardStyle(line)}>
+      {before ? (
+        <button type="button" onClick={() => onStation(before.id)}>
+          <ChevronLeft strokeWidth={2.5} aria-hidden />
+          <span>{text.name(before)}</span>
+        </button>
+      ) : (
+        <span />
+      )}
+      <h3>{text.lines[line]}</h3>
+      {after ? (
+        <button type="button" className="justify-end text-right" onClick={() => onStation(after.id)}>
+          <span>{text.name(after)}</span>
+          <ChevronRight strokeWidth={2.5} aria-hidden />
+        </button>
+      ) : (
+        <span />
+      )}
     </div>
   )
-}
-
-export function StationSign({ station, onStation }: { station: Station; onStation: (id: string) => void }) {
-  return station.lines.map((line, index) => (
-    <div key={line} className={`${BOARD} pt-4 pb-4`} style={boardStyle(line)}>
-      {index === 0 && (
-        <div className="mb-4">
-          <h2 tabIndex={-1} className="sign text-[30px] outline-none sm:text-[34px]">
-            {station.name}
-          </h2>
-          {station.nameGu && (
-            <p lang="gu" className="mt-0.5 text-[20px] leading-7 font-medium">
-              {station.nameGu}
-            </p>
-          )}
-        </div>
-      )}
-      <Band line={line} station={station} onStation={onStation} />
-    </div>
-  ))
 }

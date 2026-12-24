@@ -1,10 +1,14 @@
 /**
- * trip-fields.tsx: where a trip starts and where it ends: the From and To fields, and the button
- * that turns them round.
+ * trip-fields.tsx: what a trip is asked for: the From and To fields, the button that turns them
+ * round, and when: now, leaving at a time, or being there by one.
  */
 
 import { ArrowUpDown } from "lucide-react"
-import { StationPicker } from "@/components/metro/station-picker"
+import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
+import { Segmented } from "@/components/ui/segmented"
+import { useText } from "@/hooks/use-text"
+import { addMinutes, clock } from "@/lib/format"
+import type { When } from "@/lib/metro-link"
 import type { Station } from "@/lib/metro/metroData"
 
 /** The ends of a trip that change. The other one stays as it is. */
@@ -18,25 +22,80 @@ interface TripFieldsProps {
   to: Station | null
   /** The end to fill in next, with the keyboard ready in it. */
   focusOn: "from" | "to" | null
-  onChange: (ends: TripEnds) => void
+  onChange: (ends: TripEnds, place: ChosenPlace | null) => void
 }
 
 export function TripFields({ from, to, focusOn, onChange }: TripFieldsProps) {
+  const text = useText()
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" role="group" aria-label="Your trip">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" role="group" aria-label={text.yourTrip}>
       <div className="space-y-2">
-        <StationPicker label="From" placeholder="Station or place" value={from} hasFocus={focusOn === "from"} onChange={(id) => onChange({ from: id })} />
-        <StationPicker label="To" placeholder="Station or place" value={to} hasFocus={focusOn === "to"} onChange={(id) => onChange({ to: id })} />
+        <StationPicker label={text.fromLabel} labelAt="inside" placeholder={text.searchPlaceholder} value={from} hasFocus={focusOn === "from"} onChange={(id, place) => onChange({ from: id }, place)} />
+        <StationPicker label={text.toLabel} labelAt="inside" placeholder={text.searchPlaceholder} value={to} hasFocus={focusOn === "to"} onChange={(id, place) => onChange({ to: id }, place)} />
       </div>
       <button
         type="button"
-        className="btn btn-quiet btn-icon pointer-coarse:size-11"
-        aria-label="Swap From and To"
+        className="btn btn-secondary btn-tall btn-icon"
+        aria-label={text.swap}
         disabled={!from && !to}
-        onClick={() => onChange({ from: to?.id ?? null, to: from?.id ?? null })}
+        onClick={() => onChange({ from: to?.id ?? null, to: from?.id ?? null }, null)}
       >
-        <ArrowUpDown className="size-4" strokeWidth={2} aria-hidden />
+        <ArrowUpDown className="size-[18px]" strokeWidth={2} aria-hidden />
       </button>
+    </div>
+  )
+}
+
+const KINDS = ["now", "leave", "arrive"] as const
+const QUARTER = 15
+/** From 5 am to 11:45 pm: no train runs outside of these. A list, because the browser's own field may count to 24. */
+const TIMES = Array.from({ length: 76 }, (_, index) => addMinutes("05:00", index * QUARTER))
+/** The first of them that is at this time or after it. */
+const quarterFrom = (time: string) => TIMES.find((quarter) => quarter >= time) ?? TIMES[TIMES.length - 1]
+
+interface WhenFieldsProps {
+  when: When | null
+  today: string
+  now: string
+  onChange: (when: When | null) => void
+}
+
+export function WhenFields({ when, today, now, onChange }: WhenFieldsProps) {
+  const text = useText()
+
+  function choose(kind: (typeof KINDS)[number]) {
+    if (kind === "now") return onChange(null)
+    // by when to be there: most trips are done within an hour
+    onChange({ date: today, time: quarterFrom(kind === "arrive" ? addMinutes(now, 60) : now), ...when, kind })
+  }
+
+  return (
+    <div className="space-y-2">
+      <Segmented options={KINDS.map((value) => ({ value, label: text.when[value] }))} value={when?.kind ?? "now"} onChange={choose} label={text.whenLabel} />
+      {when && (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-sm leading-5 text-soft">
+            {text.day}
+            <input
+              type="date"
+              className="field mt-1 font-semibold"
+              min={today}
+              value={when.date}
+              onChange={({ target }) => target.value && onChange({ ...when, date: target.value })} // empty while a new one is being typed
+            />
+          </label>
+          <label className="text-sm leading-5 text-soft">
+            {text.hour}
+            <select className="field mt-1 font-semibold" value={when.time} onChange={({ target }) => onChange({ ...when, time: target.value })}>
+              {[...new Set([...TIMES, when.time])].sort().map((time) => (
+                <option key={time} value={time}>
+                  {clock(time)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
     </div>
   )
 }

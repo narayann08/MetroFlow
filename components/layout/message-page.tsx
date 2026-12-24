@@ -4,12 +4,14 @@
  */
 
 import { SiteHeader } from "@/components/layout/site-header"
+import { Credits } from "@/components/layout/credits"
+import { en } from "@/lib/words/en"
 
 export function MessagePage({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
     <>
       <SiteHeader />
-      <main id="main-content" className="pb-20">
+      <main id="main-content" className="pb-16">
         <div className="on-ink pb-12 [--board:var(--ink)]">
           <div className="px-4 pt-16 pb-8 sm:px-6 lg:pt-24">
             <h1 className="sign max-w-[18ch] text-[36px] sm:text-[52px]">{title}</h1>
@@ -24,6 +26,9 @@ export function MessagePage({ title, text, children }: { title: string; text: st
           {children}
         </div>
       </main>
+      <footer className="px-4 pb-12 sm:px-6">
+        <Credits names={en.credits} />
+      </footer>
     </>
   )
 }
