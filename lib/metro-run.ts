@@ -19,6 +19,9 @@ export interface TrainRun {
 
 const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
 
+/** Where it is on its way, counted in stops: 2.5 is halfway from the third stop to the fourth. */
+export const placeInRun = ({ train, at }: TrainRun) => (train.isStopped ? at : at - 1 + train.between.share)
+
 /** The train with this id at this moment. Null when it isn't running (any more). */
 export function trainRun(trainId: string, moment: Date): TrainRun | null {
   const train = trainsAt(moment).find(({ id }) => id === trainId)

@@ -10,9 +10,13 @@ export type LineId = keyof typeof LINE_COLORS
 
 export const LINE_IDS: LineId[] = ["blue", "red", "green", "purple"]
 
-export const LINES: Record<LineId, { name: string; color: string }> = {
-  blue: { name: "Blue Line", color: LINE_COLORS.blue },
-  red: { name: "Red Line", color: LINE_COLORS.red },
-  green: { name: "Yellow Line", color: LINE_COLORS.green },
-  purple: { name: "Purple Line", color: LINE_COLORS.purple },
+const WHITE = "#ffffff"
+const INK = "#0f2f38" // --foreground in globals.css
+
+/** `on` is what can be read on the line's own colour: white, but dark on yellow. */
+export const LINES: Record<LineId, { name: string; color: string; on: string }> = {
+  blue: { name: "Blue Line", color: LINE_COLORS.blue, on: WHITE },
+  red: { name: "Red Line", color: LINE_COLORS.red, on: WHITE },
+  green: { name: "Yellow Line", color: LINE_COLORS.green, on: INK },
+  purple: { name: "Purple Line", color: LINE_COLORS.purple, on: WHITE },
 }

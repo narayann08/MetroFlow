@@ -28,6 +28,8 @@ export interface MetroTrain {
   isStopped: boolean
   /** The station it stands at when it is stopped. */
   nextStop: string
+  /** The two stations it is between, by their ids, and how much of the way it has gone: 0 to 1. */
+  between: { from: string; to: string; share: number }
 }
 
 /** The track from one station to the next, in the direction of travel. */
@@ -106,6 +108,7 @@ function toTrain(position: TrainPosition): MetroTrain[] {
       bearing: bearingAt(track, distance),
       isStopped,
       nextStop: stations[isAtNearStation ? position.fromStationId : position.toStationId].name,
+      between: { from: position.fromStationId, to: position.toStationId, share: position.progress },
     },
   ]
 }
