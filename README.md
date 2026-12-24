@@ -1,32 +1,41 @@
+<img src="app/icon.svg" width="72" alt="">
+
 # MetroFlow
 
-The Ahmedabad and Gandhinagar metro on one map. Choose a station and its next trains count down. Choose two and you get the trains, the time at every stop, the change and the fare. The trains move on the map where the timetable has them.
+Next trains, trips and fares for the Ahmedabad and Gandhinagar metro, with a map where the trains move by the timetable.
 
-MetroFlow is not connected to Gujarat Metro (GMRC), which runs the metro.
+The official timetable is a PDF. Here you choose a station and its next trains count down. Choose two and you see which train to take, where to change and what it costs.
 
-## What it does
+![A station's next trains beside the map of the whole metro](.github/screenshot.png)
 
-- **Next trains** at all 54 stations, in every direction, with the last train of the day.
-- **Trips** between any two stations: when to leave, when you get there, where to change, and what it costs.
-- **The trains on the map.** Press one to follow it and see its time at every stop.
-- **The four lines at a glance**, drawn straight like the strip above the doors of a metro car, with every train in its place.
-- **Search** in English, Gujarati or Hindi, by a place nearby ("Zydus Hospital"), and with typing mistakes.
-- **Without internet.** After one visit the site opens in a tunnel too, with all its times.
-- **A link for everything.** A station or a trip is in the address, so it can be sent to someone.
+## What you can do with it
 
-## How sure the times are
+- See the next trains at all 54 stations, and the last one of the day
+- Plan a trip for now, for later, or to arrive by a certain time
+- Press a train on the map to follow it and see its time at every stop
+- Search by station or by one of about 4,250 places, in English, Gujarati or Hindi. Typing mistakes are fine
+- Find out where a friend can join your train, and when they have to leave
+- Save the trip you make every day, so its next train is on the first page
+- Look up fares, first and last trains, parking and the stations nearest to the airport
+- Use it without internet after the first visit
 
-GMRC publishes no live positions, so no train here is live.
+<img src=".github/phone.png" width="720" alt="The first page, a trip and the guide on a phone">
 
-| Trains | Where the times come from |
+## How exact are the times?
+
+GMRC, which runs the metro, doesn't publish where its trains are. So nothing here is live: every train is placed by the timetable.
+
+| Trains | Source |
 |---|---|
-| To and from Gandhinagar and GIFT City | GMRC prints the exact times |
-| Other Red Line trains | The timetable in `lib/metro/`, and GMRC's frequency chart after 10 pm. They can be a minute or two off |
-| Blue Line | GMRC prints only how often trains run, so our times say "about" and the frequency stands beside them |
+| To and from Gandhinagar and GIFT City | Exact times printed by GMRC |
+| Other Red Line trains | The timetable in `lib/metro/`, and GMRC's frequency chart after 10 pm. Can be a minute or two off |
+| Blue Line | GMRC only prints how often trains run, so the times are worked out from that. They always say "about" |
 
-On a public holiday the page says that trains may run differently.
+How full a train is ("usually quiet") is a guess from the hour and the line, and nobody has checked the parking list. On public holidays trains may run differently.
 
-## Run it
+MetroFlow is not connected to GMRC. Before a trip that matters, check at the station.
+
+## Running it
 
 You need Node.js 22 or newer.
 
@@ -37,30 +46,32 @@ npm run dev
 
 Then open http://localhost:3002.
 
-| Command | What it does |
+| Command | |
 |---|---|
-| `npm test` | Checks the timetable, the trips, the fares and the search |
-| `npm run test:pages` | Builds the site and clicks through it in your own Chrome |
-| `npm run types` and `npm run lint` | Check the code |
+| `npm test` | Timetable, trips, fares, search and translations |
+| `npm run test:pages` | Builds the site and clicks through it in Chrome |
+| `npm run types`, `npm run lint` | Code checks |
 
-There is no server or database. The whole timetable is part of the site.
+It is built with Next.js, React, TypeScript, Tailwind CSS and Leaflet. There is no server and no database: the timetable is part of the site and everything is worked out in the browser. Your language, your saved trip and your last searches stay on your device.
 
 ## Where things are
 
-| Folder | What is in it |
+| Folder | |
 |---|---|
-| `lib/metro/` | The timetable, the stations, the fares and the trip planner |
-| `lib/metro-*.ts` | What this site works out from them: the board of a station, a trip, where every train is |
-| `components/metro/` | The page: the map, the panel beside it and the search |
-| `app/globals.css` | The colours, and how trains, lines and boards are drawn |
+| `lib/metro/` | Timetable, stations, fares and route planner |
+| `lib/metro-*.ts` | What the page needs from that: a station's next trains, a trip, where every train is |
+| `lib/words/` | All texts, one file per language |
+| `lib/places.ts` | The places in the search. `scripts/make-places.mjs` makes the list |
+| `components/metro/` | The map and the panels for stations, trips, trains and the daily trip |
+| `components/guide/` | The guide |
 | `public/sw.js` | Keeps a copy of the page for when there is no internet |
 
-Three things to update by hand: the timetable when GMRC changes it (`lib/metro/`), its frequency chart (`lib/metro-frequency.ts`), and the public holidays once a year (`lib/holidays.ts`).
+Three things have to be updated by hand: the timetable when GMRC changes it (`lib/metro/`), its frequency chart (`lib/metro-frequency.ts`) and the public holidays once a year (`lib/holidays.ts`).
 
 ## Credits
 
 - Timetable and fares: [Gujarat Metro (GMRC)](https://www.gujaratmetrorail.com)
-- Typeface: [Anek Gujarati](https://github.com/EkType/Anek) by Ek Type, under the [SIL Open Font License](app/fonts/OFL.txt)
-- Map, station positions and track: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL
+- Map, station positions, track and most of the places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL
+- Typeface: [Anek](https://github.com/EkType/Anek) by Ek Type, [SIL Open Font License](app/fonts/OFL.txt)
 
 The code is under the [MIT licence](LICENSE).
