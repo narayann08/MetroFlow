@@ -11,6 +11,7 @@
 import { addDays } from "./dates"
 import { blueLineEvery } from "./metro-frequency"
 import { LINE_IDS, LINES, type LineId } from "./metro-lines"
+import type { When } from "./metro-link"
 import { stations, type Station } from "./metro/metroData"
 import { getAvailableDepartures, getDayType, planRouteWithDeparture, type PlannedRoute } from "./metro/routePlanner"
 import { lineStations, schedulesByStation, trainSchedules, type TrainSchedule } from "./metro/timetable"
@@ -57,7 +58,11 @@ export interface MetroTrip {
   /** With the next train, from leaving to getting there, the wait at a change included. */
   minutes: number
   fare: number
+  /** Which of `next` the minutes and the legs belong to: the first, or the last one that still gets there in time. */
+  best: number
   legs: MetroLeg[]
+  /** The legs of each of the next trains. */
+  ways: MetroLeg[][]
   /** Blue Line times are worked out, not printed by GMRC: say "about" with them. */
   startsOnBlue: boolean
   usesBlue: boolean
@@ -119,6 +124,8 @@ function areFarApart(trains: number[], now: number): boolean {
   return around.some((minute, index) => index > 0 && minute - around[index - 1] > FAR_APART)
 }
 
+const minutesOf = (legs: MetroLeg[]) => toMinutes(legs.at(-1)!.times.at(-1)!) - toMinutes(legs[0].departs)
+
 /** The trip between two stations on `date` ("2027-01-20"), with the first trains after `time` ("17:30"). */
 export function metroTrip(fromId: string, toId: string, date: string, time: string): MetroTrip | null {
   const now = toMinutes(time)
@@ -156,10 +163,43 @@ export function metroTrip(fromId: string, toId: string, date: string, time: stri
     isFirst: coming.length === trains.length,
     isNextDay: false,
     last: toTime(last),
-    minutes: toMinutes(arrives[0]) - next[0],
+    minutes: minutesOf(legs),
     fare: lastRoute.fare,
+    best: 0,
     legs,
+    ways,
     startsOnBlue,
     usesBlue: legs.some((leg) => leg.lineId === "blue"),
   }
+}
+
+/** The trip with the last trains that get there by `time`. Null when none does: it is before the first one. */
+export function metroTripBy(fromId: string, toId: string, date: string, time: string): MetroTrip | null {
+  const dayType = getDayType(new Date(`${date}T12:00:00Z`))
+  const inTime = getAvailableDepartures(fromId, toId, dayType).filter((train) => train.arrivalMinutes <= toMinutes(time))
+  // each one is the next train for someone who comes a minute before it
+  const trips = inTime.slice(-TRAINS_SHOWN).flatMap((train) => metroTrip(fromId, toId, date, toTime(train.departureMinutes - 1)) ?? [])
+  const latest = trips.at(-1)
+  if (!latest) return null
+  return {
+    ...latest,
+    next: trips.map((trip) => trip.next[0]),
+    arrives: trips.map((trip) => trip.arrives[0]),
+    ends: trips.map((trip) => trip.ends[0]),
+    ways: trips.map((trip) => trip.ways[0]),
+    best: trips.length - 1,
+  }
+}
+
+/** The trip from now on, or at the time that was asked for. "Leave at 8:30" includes a train at 8:30. */
+export function metroTripAt(fromId: string, toId: string, when: When | null, today: string, now: string): MetroTrip | null {
+  if (!when) return metroTrip(fromId, toId, today, now)
+  if (when.kind === "arrive") return metroTripBy(fromId, toId, when.date, when.time)
+  return metroTrip(fromId, toId, when.date, toTime(Math.max(toMinutes(when.time) - 1, 0)))
+}
+
+/** The same trip with another of its next trains. */
+export function withTrain(trip: MetroTrip, index: number): MetroTrip {
+  const legs = trip.ways[index]
+  return { ...trip, best: index, legs, minutes: minutesOf(legs) }
 }

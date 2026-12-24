@@ -36,3 +36,9 @@ export function minutesUntil(time: string, now: string): number {
   const minutes = (at: string) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3))
   return minutes(time) - minutes(now)
 }
+
+/** "10:58" + 5 -> "11:03". It stays on the same day: "23:59" is the latest. */
+export function addMinutes(time: string, minutes: number): string {
+  const at = Math.max(0, Math.min(minutesUntil(time, "00:00") + minutes, 23 * 60 + 59))
+  return `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`
+}

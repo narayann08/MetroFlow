@@ -7,6 +7,15 @@
 // relative paths, not "@/": the metro tests run without that shortcut
 import { stations } from "./metro/metroData"
 
+/** A trip at another time than now: "leave after 8:30 am" or "be there by 10 am". */
+export interface When {
+  kind: "leave" | "arrive"
+  /** "2027-01-20" */
+  date: string
+  /** "08:30" */
+  time: string
+}
+
 /** Station ids, or null for what isn't chosen. */
 export interface MetroChoice {
   station: string | null
