@@ -1,0 +1,86 @@
+/**
+ * trip-tools.test.ts: being there by a time, choosing another train, riding together, how full a
+ * train usually is, and the figures of the guide.
+ */
+
+import { expect, test } from "vitest"
+import { blueLineHours, faresFrom, lineHours, nearAirport } from "../../lib/guide"
+import { usualCrowd } from "../../lib/metro-crowd"
+import { meetOnTrain } from "../../lib/metro-meet"
+import { metroTrip, metroTripAt, metroTripBy, withTrain } from "../../lib/metro-trip"
+import { stations } from "../../lib/metro/metroData"
+
+const WEDNESDAY = "2026-12-23"
+
+test("being there by a time: the last trains that arrive before it", () => {
+  const trip = metroTripBy("thaltej", "paldi", WEDNESDAY, "10:00")!
+  expect(trip.next).toHaveLength(3)
+  expect(trip.arrives.every((time) => time <= "10:00")).toBe(true)
+  expect(trip.best).toBe(2)
+  expect(trip.legs[0].departs).toBe(trip.next[2])
+  // the train after the last of these is too late
+  expect(metroTrip("thaltej", "paldi", WEDNESDAY, trip.next[2])!.arrives[0] > "10:00").toBe(true)
+  expect(metroTripBy("thaltej", "paldi", WEDNESDAY, "05:00")).toBeNull()
+})
+
+test("leaving at a time counts a train at that very minute", () => {
+  const [time] = metroTrip("paldi", "apmc", WEDNESDAY, "09:00")!.next
+  expect(metroTripAt("paldi", "apmc", { kind: "leave", date: WEDNESDAY, time }, "2026-12-20", "12:00")!.next[0]).toBe(time)
+  expect(metroTripAt("paldi", "apmc", null, WEDNESDAY, "09:00")!.next[0]).toBe(time)
+})
+
+test("another of the next trains has its own steps and minutes", () => {
+  const trip = metroTrip("thaltej", "sector_1", WEDNESDAY, "09:00")!
+  const second = withTrain(trip, 1)
+  expect(second.legs[0].departs).toBe(trip.next[1])
+  expect(second.legs.at(-1)!.times.at(-1)).toBe(trip.arrives[1])
+  expect(second.fare).toBe(trip.fare)
+})
+
+test("two people meet on a platform both can reach, and ride on together", () => {
+  const trip = metroTrip("thaltej", "sector_1", WEDNESDAY, "09:00")!
+  const stops = trip.legs.reduce((sum, leg) => sum + leg.stops.length, 0)
+  // someone who starts at the same station rides all the way along
+  expect(meetOnTrain("thaltej", "thaltej", trip.legs, WEDNESDAY, "09:00")).toMatchObject({ trip: null, stops })
+  const meeting = meetOnTrain("paldi", "thaltej", trip.legs, WEDNESDAY, "09:00")!
+  expect(meeting.start.id).toBe("paldi")
+  const there = meeting.trip!.legs.at(-1)!.times.at(-1)!
+  expect(there < meeting.time).toBe(true)
+  expect(meeting.trip!.legs.at(-1)!.stops.at(-1)!.id).toBe(meeting.station.id)
+  expect(meeting.stops).toBeLessThan(stops)
+  // from the end of the trip there is nothing to ride along for, and at the last minute nobody can come
+  expect(meetOnTrain("sector_1", "thaltej", trip.legs, WEDNESDAY, "09:00")).toBeNull()
+  expect(meetOnTrain("paldi", "thaltej", trip.legs, WEDNESDAY, "23:50")).toBeNull()
+})
+
+test("how full a train usually is: the rush in the middle of the city, not at its ends", () => {
+  const trainAt = (time: string) => metroTrip("shahpur", "gheekanta", WEDNESDAY, time)!.legs[0]
+  const [rush, noon] = [trainAt("09:00"), trainAt("13:00")]
+  expect(usualCrowd(rush.trainId, "shahpur", WEDNESDAY, rush.departs)).toBe("full")
+  expect(usualCrowd(noon.trainId, "shahpur", WEDNESDAY, noon.departs)).toBe("some")
+  expect(usualCrowd(rush.trainId, "thaltej_gam", WEDNESDAY, "09:00")).toBe("quiet")
+  expect(usualCrowd("no such train", "shahpur", WEDNESDAY, "09:00")).toBeNull()
+})
+
+test("every fare from a station: each other station once, and the same as on a trip", () => {
+  const groups = faresFrom(stations.paldi)
+  expect(groups.flatMap((group) => group.stations)).toHaveLength(53)
+  const fares = groups.map(({ fare }) => fare)
+  expect(fares).toEqual([...fares].sort((a, b) => a - b))
+  const toThaltej = groups.find((group) => group.stations.includes(stations.thaltej))!
+  expect(toThaltej.fare).toBe(metroTrip("paldi", "thaltej", WEDNESDAY, "09:00")!.fare)
+})
+
+test("first and last trains from both ends of a line, and the Blue Line's hours", () => {
+  const [west, east] = lineHours("blue", "Mon-Fri", "2026-12-26") // a Saturday: the next weekday counts
+  expect([west.from.id, east.from.id]).toEqual(["thaltej_gam", "vastral_gam"])
+  expect(west.first < "07:00" && west.last > "21:00").toBe(true)
+  expect(blueLineHours("Mon-Fri").find(({ from }) => from === "08:00")).toEqual({ from: "08:00", until: "11:00", every: "5 to 6" })
+  expect(blueLineHours("Sunday").map(({ every }) => every)).toEqual(["20", "12", "20"])
+})
+
+test("the stations nearest to the airport, the nearest first", () => {
+  const near = nearAirport(4)
+  expect(near).toHaveLength(4)
+  expect(near[0].metres).toBeLessThan(near[3].metres)
+})
