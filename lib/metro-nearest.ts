@@ -24,8 +24,10 @@ function metresBetween(lat1: number, lon1: number, lat2: number, lon2: number): 
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(share))
 }
 
+export const metresTo = (station: Station, lat: number, lon: number) => metresBetween(lat, lon, ...station.coordinates)
+
 export function nearestOfAll(lat: number, lon: number): NearStation {
   return Object.values(stations)
-    .map((station) => ({ station, metres: metresBetween(lat, lon, ...station.coordinates) }))
+    .map((station) => ({ station, metres: metresTo(station, lat, lon) }))
     .reduce((nearest, next) => (next.metres < nearest.metres ? next : nearest))
 }
