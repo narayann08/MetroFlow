@@ -1,0 +1,54 @@
+/**
+ * sw.js: lets the site open without internet, in a tunnel for example. The page brings its
+ * whole timetable along, so a kept copy of its files is all it takes.
+ *
+ * - The network always comes first: the copy is only used when there is none.
+ * - Only the page and its own files are kept.
+ * - The page says when it has all its files (hooks/use-offline-copy.ts). The copy is replaced then,
+ *   so it always holds one version of the site.
+ *
+ * To take this away again, don't delete the file, or devices keep the old one. Replace it with one
+ * that deletes the cache and calls self.registration.unregister().
+ */
+
+const CACHE = "metro"
+const PAGE = "/"
+const PATIENCE_MS = 4000 // with a signal too weak to load the page, the copy is there after this
+
+self.addEventListener("install", () => self.skipWaiting())
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()))
+
+/** Keeps the page with exactly these files. A page of another version than the files waits for the next visit. */
+async function keep(files) {
+  const page = await fetch(PAGE, { cache: "no-cache" })
+  if (!page.ok) return
+  const scripts = (await page.clone().text()).match(/\/_next\/static\/chunks\/[^"'\\\s]+\.js/g) ?? []
+  if (!scripts.every((script) => files.some((file) => file.includes(script)))) return
+  const cache = await caches.open(CACHE)
+  const missing = await Promise.all(files.map(async (file) => ((await cache.match(file)) ? null : file)))
+  await cache.addAll(missing.filter(Boolean))
+  await cache.put(PAGE, page)
+  const wanted = new Set([PAGE, ...files].map((file) => new URL(file, self.location.origin).href))
+  for (const request of await cache.keys()) if (!wanted.has(request.url)) await cache.delete(request)
+}
+
+self.addEventListener("message", (event) => {
+  if (Array.isArray(event.data?.keep)) event.waitUntil(keep(event.data.keep).catch(() => {})) // no internet: the next visit
+})
+
+/** The page from the network, or its copy when that fails or takes too long. */
+async function openPage(request) {
+  const copy = await caches.match(PAGE)
+  if (!copy) return fetch(request)
+  const tooLong = new Promise((resolve) => setTimeout(() => resolve(copy), PATIENCE_MS))
+  return Promise.race([fetch(request).catch(() => copy), tooLong])
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event
+  const { origin, pathname } = new URL(request.url)
+  if (request.method !== "GET" || origin !== self.location.origin) return
+  if (request.mode === "navigate" && pathname === PAGE) event.respondWith(openPage(request))
+  // a file under this address never changes: a new version gets a new name
+  else if (pathname.startsWith("/_next/static/")) event.respondWith(caches.match(request).then((copy) => copy ?? fetch(request)))
+})
