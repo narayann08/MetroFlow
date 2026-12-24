@@ -7,6 +7,7 @@ import { TriangleAlert } from "lucide-react"
 import type { ReactNode } from "react"
 import { useText } from "@/hooks/use-text"
 import { clock, minutesUntil } from "@/lib/format"
+import type { HolidayName } from "@/lib/holidays"
 import type { Crowd } from "@/lib/metro-crowd"
 import { cn } from "@/lib/utils"
 import type { Text } from "@/lib/words"
@@ -51,8 +52,9 @@ export function Caution({ children }: { children: ReactNode }) {
 }
 
 /** GMRC doesn't say in advance how trains run on a public holiday. */
-export function HolidayNote({ holiday, isToday }: { holiday: string; isToday: boolean }) {
-  return <Caution>{useText().holiday(holiday, isToday)}</Caution>
+export function HolidayNote({ holiday, isToday }: { holiday: HolidayName; isToday: boolean }) {
+  const text = useText()
+  return <Caution>{text.holiday(holiday[text.language], isToday)}</Caution>
 }
 
 /** From GMRC's chart of December 2026 (lib/metro-frequency.ts). */

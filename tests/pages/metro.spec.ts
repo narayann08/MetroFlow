@@ -246,6 +246,8 @@ test("on a public holiday the page says that trains may run differently", async 
   await expect(note).toHaveText("Christmas is a public holiday, so trains may run differently today.")
   await page.goto("/?from=thaltej&to=paldi")
   await expect(note).toBeVisible()
+  await page.getByRole("button", { name: "ગુજરાતી" }).click()
+  await expect(page.getByText("આજે નાતાલની જાહેર રજા છે")).toBeVisible()
 })
 
 test("the station search opens on a click or a key, and Enter alone changes nothing", async ({ page }) => {
