@@ -1,0 +1,48 @@
+"use client"
+
+/**
+ * metro-map.tsx: the full metro map, loaded only in the browser (Leaflet touches `window`
+ * when imported). It fills its parent, so the page decides how big it is.
+ */
+
+import dynamic from "next/dynamic"
+import type { MetroLeg } from "@/lib/metro-trip"
+import type { Station } from "@/lib/metro/metroData"
+import { PanelErrorBoundary } from "@/components/states/panel-error-boundary"
+
+export interface MetroMapProps {
+  /** The station whose trains the page is showing. */
+  selectedId: string | null
+  onSelect: (stationId: string) => void
+  /** The trip to show: its line stands out and the rest of the network fades. */
+  trip: { from: Station; legs: MetroLeg[] } | null
+  /** The visitor's own position, once they asked for the nearest station. */
+  here: { lat: number; lon: number } | null
+  /** The train the page is showing. */
+  trainId: string | null
+  onSelectTrain: (trainId: string) => void
+  /** The next train to the chosen station from each side: they stand out, with the minutes until they are there. */
+  coming: ComingTrain[]
+}
+
+export interface ComingTrain {
+  trainId: string
+  /** When it gets there, "HH:MM". */
+  time: string
+}
+
+const MetroMapInner = dynamic(() => import("./metro-map-inner"), {
+  ssr: false,
+  loading: () => <div className="h-full w-full animate-pulse bg-muted motion-reduce:animate-none" aria-label="Loading the map" />,
+})
+
+export function MetroMap(props: MetroMapProps) {
+  return (
+    // `relative z-0` keeps Leaflet's high z-index panes below the header
+    <div className="relative z-0 h-full w-full" role="region" aria-label="Map of the metro">
+      <PanelErrorBoundary title="The metro map could not load">
+        <MetroMapInner {...props} />
+      </PanelErrorBoundary>
+    </div>
+  )
+}
