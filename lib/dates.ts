@@ -24,3 +24,9 @@ export function addDays(isoDate: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
+
+/** "2026-12-26" -> "Saturday 26 December", in the page's language. The digits stay 0 to 9. */
+export function longDate(isoDate: string, language: string): string {
+  const format = new Intl.DateTimeFormat(`${language}-IN-u-nu-latn`, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+  return format.format(new Date(`${isoDate}T00:00:00Z`))
+}

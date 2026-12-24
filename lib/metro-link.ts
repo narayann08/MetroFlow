@@ -7,6 +7,14 @@
 // relative paths, not "@/": the metro tests run without that shortcut
 import { stations } from "./metro/metroData"
 
+/** The four stops of the menu. */
+export const VIEWS = ["trains", "trip", "commute", "guide"] as const
+export type View = (typeof VIEWS)[number]
+
+/** The pages of the guide. */
+export const TOPICS = ["fares", "hours", "stations", "places", "changing", "airport", "gift", "stadium", "parking", "tips", "phone", "about"] as const
+export type Topic = (typeof TOPICS)[number]
+
 /** A trip at another time than now: "leave after 8:30 am" or "be there by 10 am". */
 export interface When {
   kind: "leave" | "arrive"

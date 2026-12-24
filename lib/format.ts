@@ -1,5 +1,5 @@
 /**
- * format.ts: how times and distances are written on screen.
+ * format.ts: how times, fares and distances are written on screen.
  */
 
 /** Keeps a number and its unit on one line: "8 pm", "12 min", "250 m". */
@@ -16,6 +16,12 @@ export function clock(hhmm: string): string {
   const hour12 = hours % 12 === 0 ? 12 : hours % 12
   return minutes === 0 ? `${hour12}${NBSP}${suffix}` : `${hour12}:${String(minutes).padStart(2, "0")}${NBSP}${suffix}`
 }
+
+/** "every 10 min" -> "Every 10 min", at the start of a line. Gujarati and Hindi have no capitals. */
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** 15 -> "₹15", 13.5 -> "₹13.50". */
+export const rupees = (amount: number) => `₹${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
 
 /**
  * 518 -> "about 500 m", 1026 -> "about 1 km": a straight line between two places. To the
