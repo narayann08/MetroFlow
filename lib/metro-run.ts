@@ -1,0 +1,29 @@
+/**
+ * metro-run.ts: one train on the map, from its first stop to its last, with the time at each.
+ */
+
+// relative paths, not "@/": the metro tests run without that shortcut
+import { trainsAt, type MetroTrain } from "./metro-trains"
+import { minuteAt } from "./metro-trip"
+import { stations, type Station } from "./metro/metroData"
+import { trainSchedules } from "./metro/timetable"
+
+export interface TrainRun {
+  /** Where the train is now, as on the map. */
+  train: MetroTrain
+  /** Every stop from the first to the last, with its time, "HH:MM". */
+  stops: { station: Station; time: string }[]
+  /** The stop it stands at, or the one it gets to next. */
+  at: number
+}
+
+const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+
+/** The train with this id at this moment. Null when it isn't running (any more). */
+export function trainRun(trainId: string, moment: Date): TrainRun | null {
+  const train = trainsAt(moment).find(({ id }) => id === trainId)
+  const schedule = trainSchedules.find(({ id }) => id === trainId)
+  if (!train || !schedule) return null
+  const stops = schedule.stations.map((id) => ({ station: stations[id], time: toTime(minuteAt(schedule, id)) }))
+  return { train, stops, at: stops.findIndex(({ station }) => station.name === train.nextStop) }
+}
