@@ -1,49 +1,17 @@
 /**
- * trip-panel.tsx: a trip between any two metro stations: the From and To fields, and the answer
- * under them (its parts are in metro-steps.tsx).
+ * trip-answer.tsx: a trip between any two metro stations: when the next train leaves and gets
+ * there, where it is now, and every step of the way (its parts are in metro-steps.tsx).
  */
 
-import { ArrowUpDown, ChevronRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
+import { ApproachStrip } from "@/components/metro/approach-strip"
 import { Caution, GiftCityBus, headline, MetroSteps, StationName, TrainTimes, TripFacts } from "@/components/metro/metro-steps"
-import { StationPicker } from "@/components/metro/station-picker"
+import { BOARD, boardStyle } from "@/components/metro/station-sign"
 import { ShareLink } from "@/components/ui/share-link"
 import { metroPath } from "@/lib/metro-link"
 import type { MetroTrip } from "@/lib/metro-trip"
 import type { Station } from "@/lib/metro/metroData"
-
-/** The ends of a trip that change. The other one stays as it is. */
-export interface TripEnds {
-  from?: string | null
-  to?: string | null
-}
-
-interface TripFieldsProps {
-  from: Station | null
-  to: Station | null
-  /** The end to fill in next, with the keyboard ready in it. */
-  focusOn: "from" | "to" | null
-  onChange: (ends: TripEnds) => void
-}
-
-export function TripFields({ from, to, focusOn, onChange }: TripFieldsProps) {
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" role="group" aria-label="Your trip">
-      <div className="space-y-2">
-        <StationPicker label="From" placeholder="Station or place" value={from} hasFocus={focusOn === "from"} onChange={(id) => onChange({ from: id })} />
-        <StationPicker label="To" placeholder="Station or place" value={to} hasFocus={focusOn === "to"} onChange={(id) => onChange({ to: id })} />
-      </div>
-      <button
-        type="button"
-        className="btn btn-ghost btn-icon pointer-coarse:size-11"
-        aria-label="Swap From and To"
-        disabled={!from && !to}
-        onClick={() => onChange({ from: to?.id ?? null, to: from?.id ?? null })}
-      >
-        <ArrowUpDown className="size-4" strokeWidth={1.75} aria-hidden />
-      </button>
-    </div>
-  )
-}
+import { cn } from "@/lib/utils"
 
 /**
  * Planned times leave 3 minutes to change from the Blue Line, whose own times are estimates. Only
@@ -81,28 +49,33 @@ interface TripAnswerProps {
 }
 
 export function TripAnswer({ trip, from, to, time, running, onShowTrain }: TripAnswerProps) {
-  const [{ trainId }] = trip.legs
+  const [{ trainId, lineId }] = trip.legs
+  const isRunning = !trip.isNextDay && running.has(trainId)
   return (
     <section className="space-y-5" aria-label={`Trip from ${from.name} to ${to.name}`}>
       <div>
-        <div data-first>
-          <h2 tabIndex={-1} className="readout text-[22px] leading-7 font-semibold">
+        <div className={cn(BOARD, "pt-5 pb-5")} style={boardStyle(lineId)} data-first>
+          <h2 tabIndex={-1} className="sign readout text-[28px] outline-none sm:text-[30px]">
             {headline(trip, time)}
           </h2>
           <TrainTimes trip={trip} now={time} />
+          {trip.isNextDay && <p className="mt-1 text-[15px]">Today&apos;s last train has gone</p>}
         </div>
-        {trip.isNextDay && <p className="mt-1 text-sm">Today&apos;s last train has gone</p>}
-        {!trip.isNextDay && running.has(trainId) && (
-          <button
-            type="button"
-            className="mt-1 inline-flex items-center gap-0.5 rounded-[6px] text-[13px] leading-6 font-medium transition-colors hover:text-accent pointer-coarse:min-h-11"
-            onClick={() => onShowTrain(trainId)}
-          >
-            Show this train
-            <ChevronRight className="size-4 text-muted-foreground" strokeWidth={1.75} aria-hidden />
-          </button>
+        {isRunning && (
+          <div className="relative -mx-4 border-b border-border px-4 pt-3 pb-4 transition-colors hover:bg-muted sm:-mx-6 sm:px-6">
+            <ApproachStrip stationId={from.id} trainId={trainId} isAbout={trip.startsOnBlue} />
+            {/* its area covers the whole row */}
+            <button
+              type="button"
+              className="mt-1 inline-flex items-center gap-0.5 text-[15px] leading-6 font-semibold after:absolute after:inset-0"
+              onClick={() => onShowTrain(trainId)}
+            >
+              Show this train
+              <ChevronRight className="size-4" strokeWidth={2} aria-hidden />
+            </button>
+          </div>
         )}
-        <TripFacts trip={trip} from={from} to={to} className="mt-4" />
+        <TripFacts trip={trip} from={from} to={to} className="mt-5" />
       </div>
       <LeaveEarlier trip={trip} to={to} />
       {[from.id, to.id].includes("gift_city") && <GiftCityBus />}

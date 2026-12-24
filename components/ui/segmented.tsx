@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * segmented.tsx: the picker for "choose one of a few" (Station or Trip). A raised thumb slides to the chosen option, so the change is
- * visible. Arrow keys move the choice, like a radio group. When the options are
+ * segmented.tsx: the picker for "choose one of a few" (Station or Trip), on petrol. A white thumb
+ * slides to the chosen option, so the change is visible. Arrow keys move the choice, like a radio group. When the options are
  * wider than the space (phones), the row scrolls, a soft fade on the cut-off side
  * shows there is more, and the chosen option is kept in view.
  */
@@ -30,14 +30,12 @@ export function Segmented<T extends string | number>({
   onChange,
   label,
   className,
-  size = "md",
 }: {
   options: SegmentOption<T>[]
   value: T
   onChange: (value: T) => void
   label: string
   className?: string
-  size?: "sm" | "md"
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -96,12 +94,12 @@ export function Segmented<T extends string | number>({
         role="radiogroup"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="relative inline-flex rounded-[10px] bg-muted p-1"
+        className="relative flex rounded-md bg-white/12 p-1"
       >
         {thumb && (
           <span
             aria-hidden
-            className="absolute top-1 bottom-1 rounded-[6px] bg-card shadow-[0_1px_2px_rgb(0_0_0/0.08)] ring-1 ring-border transition-[transform,width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
+            className="absolute top-1 bottom-1 rounded-sm bg-card transition-[transform,width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
             style={{ width: thumb.width, transform: `translateX(${thumb.left - 4}px)`, left: 4 }}
           />
         )}
@@ -116,10 +114,9 @@ export function Segmented<T extends string | number>({
               tabIndex={isOn ? 0 : -1}
               onClick={() => onChange(option.value)}
               className={cn(
-                "relative z-[1] whitespace-nowrap rounded-[6px] font-medium transition-colors duration-150 pointer-coarse:h-10",
-                size === "sm" ? "h-7 px-3 text-[13px]" : "h-8 px-3.5 text-sm",
-                isOn ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                isOn && !thumb && "bg-card shadow-[0_1px_2px_rgb(0_0_0/0.08)] ring-1 ring-border", // until it can be measured
+                "relative z-[1] h-8 flex-1 rounded-sm px-3.5 pt-[3px] text-[15px] font-semibold whitespace-nowrap transition-colors duration-150 pointer-coarse:h-10",
+                isOn ? "text-foreground" : "text-on-ink-soft hover:text-white",
+                isOn && !thumb && "bg-card", // until it can be measured
               )}
             >
               {option.label}

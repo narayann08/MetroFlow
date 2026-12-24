@@ -1,12 +1,15 @@
 /**
- * station-panel.tsx: one metro station like the board on its platform: every line and direction
- * with the minutes until its next train, the trains after it and the last one of the day. Blue
+ * station-panel.tsx: one metro station: its name board, and under it every line and direction
+ * with the minutes until its next train, where that is now, the trains after it and the last one
+ * of the day. Blue
  * Line rows say "about" and how often trains run, because GMRC prints no times for them.
  */
 
 import { ChevronRight } from "lucide-react"
+import { ApproachStrip } from "@/components/metro/approach-strip"
 import { LineMark } from "@/components/metro/line-mark"
 import { countdown, GiftCityBus, HowOften, said } from "@/components/metro/metro-steps"
+import { StationSign } from "@/components/metro/station-sign"
 import { clock } from "@/lib/format"
 import type { BoardRow } from "@/lib/metro-board"
 import { LINES } from "@/lib/metro-lines"
@@ -22,7 +25,7 @@ function nextTrain({ next, isNextDay, isFirst, last, isAbout }: BoardRow, now: s
   return wait ? { main: wait, beside: named } : { main: named, beside: "" }
 }
 
-function Row({ row, now, onShowTrain }: { row: BoardRow; now: string; onShowTrain: (() => void) | null }) {
+function Row({ row, now, stationId, onShowTrain }: { row: BoardRow; now: string; stationId: string; onShowTrain: (() => void) | null }) {
   const { main, beside } = nextTrain(row, now)
   const later = row.isNextDay ? [] : row.next.slice(1)
   // Not every Red Line train goes on to Gandhinagar, so there each one says where it ends.
@@ -33,23 +36,24 @@ function Row({ row, now, onShowTrain }: { row: BoardRow; now: string; onShowTrai
   // with the last train among these, it gets no line of its own
   const lastOf = (time: string) => (time === row.last ? ", the last train" : "")
   return (
-    <li className="border-t border-border py-1">
-      <div className={onShowTrain ? "relative -mx-3 rounded-lg px-3 py-3 transition-colors hover:bg-muted" : "py-3"}>
-        <h3 className="text-[13px] leading-5 text-wrap text-soft">
-          <LineMark line={row.line} className="font-medium text-foreground" /> towards {row.towards}
+    <li className="border-b border-border">
+      <div className={onShowTrain ? "relative -mx-4 px-4 py-4 transition-colors hover:bg-muted sm:-mx-6 sm:px-6" : "py-4"}>
+        <h3 className="text-[15px] leading-6 text-wrap">
+          <LineMark line={row.line} /> towards {row.towards}
         </h3>
-        <p className="readout mt-1 flex flex-wrap items-baseline gap-x-3" data-first>
-          <span className={row.isNextDay ? "text-[17px] leading-7 font-semibold" : "text-[22px] leading-8 font-semibold"}>{main}</span>
+        <p className="readout mt-2 flex flex-wrap items-baseline justify-between gap-x-3" data-first>
+          <span className={row.isNextDay ? "sign text-[19px] leading-7" : "sign text-[28px] leading-8"}>{main}</span>
           {(beside || eachHasEnd) && (
-            <span className="text-[15px]">
+            <span className="text-[17px] font-medium">
               {beside}
               {eachHasEnd && ` to ${row.ends[0]}`}
             </span>
           )}
         </p>
-        <div className="readout text-[13px] leading-5 text-soft">
+        {onShowTrain && <ApproachStrip stationId={stationId} trainId={row.trainId} isAbout={row.isAbout} />}
+        <div className="readout mt-1.5 text-sm leading-5 text-soft">
           {later.length > 0 && !eachHasEnd && (
-            <p className="text-sm leading-6 text-foreground">
+            <p className="text-[15px] leading-6 text-foreground">
               then {about}
               {later.map(clock).join(" and ")}
               {lastOf(later[later.length - 1])}
@@ -58,7 +62,7 @@ function Row({ row, now, onShowTrain }: { row: BoardRow; now: string; onShowTrai
           {oneEnd && <p>These end at {oneEnd}</p>}
           {eachHasEnd &&
             later.map((time, index) => (
-              <p key={time} className="text-sm leading-6 text-foreground">
+              <p key={time} className="text-[15px] leading-6 text-foreground">
                 then {about}
                 {clock(time)} to {row.ends[index + 1]}
                 {lastOf(time)}
@@ -73,12 +77,12 @@ function Row({ row, now, onShowTrain }: { row: BoardRow; now: string; onShowTrai
                 // its area covers the whole row
                 <button
                   type="button"
-                  className="inline-flex shrink-0 items-center gap-0.5 font-medium whitespace-nowrap text-foreground after:absolute after:inset-0 after:rounded-lg"
+                  className="inline-flex shrink-0 items-center gap-0.5 text-[15px] font-semibold whitespace-nowrap text-foreground after:absolute after:inset-0"
                   aria-label={`Show this train, ${LINES[row.line].name} towards ${row.towards}`}
                   onClick={onShowTrain}
                 >
                   Show this train
-                  <ChevronRight className="size-4 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+                  <ChevronRight className="size-4" strokeWidth={2} aria-hidden />
                 </button>
               )}
             </p>
@@ -96,43 +100,36 @@ interface StationPanelProps {
   /** The trains on the map now. */
   running: Set<string>
   onShowTrain: (trainId: string) => void
+  onStation: (stationId: string) => void
   onTripFrom: () => void
   onTripTo: () => void
 }
 
-export function StationPanel({ station, rows, time, running, onShowTrain, onTripFrom, onTripTo }: StationPanelProps) {
+export function StationPanel({ station, rows, time, running, onShowTrain, onStation, onTripFrom, onTripTo }: StationPanelProps) {
   return (
     <section aria-label={`${station.name} metro station`}>
-      <div className="flex flex-wrap items-baseline gap-x-2.5">
-        <h2 tabIndex={-1} className="text-[22px] leading-7 font-semibold">
-          {station.name}
-        </h2>
-        {station.nameGu && (
-          <p lang="gu" className="text-[15px] text-soft">
-            {station.nameGu}
-          </p>
-        )}
-      </div>
-      <ul className="mt-3" aria-label="Next trains">
+      <StationSign station={station} onStation={onStation} />
+      <ul aria-label="Next trains">
         {rows.map((row, index) => (
           <Row
             key={index} // where the trains go changes with the hour, the order of the rows doesn't
             row={row}
             now={time}
+            stationId={station.id}
             onShowTrain={!row.isNextDay && running.has(row.trainId) ? () => onShowTrain(row.trainId) : null}
           />
         ))}
       </ul>
       {["gnlu", "gift_city"].includes(station.id) && (
-        <div className="border-t border-border py-4">
+        <div className="border-b border-border py-4">
           <GiftCityBus />
         </div>
       )}
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        <button type="button" className="btn btn-secondary flex-1 pointer-coarse:h-11" onClick={onTripFrom}>
+      <div className="flex flex-wrap gap-2 pt-5">
+        <button type="button" className="btn btn-primary flex-1 pointer-coarse:h-11" onClick={onTripFrom}>
           Trip from here
         </button>
-        <button type="button" className="btn btn-secondary flex-1 pointer-coarse:h-11" onClick={onTripTo}>
+        <button type="button" className="btn btn-primary flex-1 pointer-coarse:h-11" onClick={onTripTo}>
           Trip to here
         </button>
       </div>

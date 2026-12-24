@@ -31,9 +31,9 @@ export class PanelErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.hasError) return this.props.children
     return (
-      <div role="alert" className="flex h-full min-h-48 flex-col items-start justify-center gap-3 rounded-[12px] bg-muted p-6">
+      <div role="alert" className="flex h-full min-h-48 flex-col items-start justify-center gap-3 bg-muted p-6">
         <div className="flex items-center gap-2 font-semibold text-foreground">
-          <CircleAlert className="size-4 text-destructive" strokeWidth={1.75} aria-hidden />
+          <CircleAlert className="size-4 text-warning" strokeWidth={1.75} aria-hidden />
           <span>{this.props.title ?? "This view could not load"}</span>
         </div>
         <p className="max-w-sm text-sm leading-6 text-soft">

@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: SITE_DESCRIPTION,
     start_url: "/",
     display: "standalone",
-    background_color: "#f7f7f8",
-    theme_color: "#f7f7f8",
+    background_color: "#edf2f1",
+    theme_color: "#0f2f38",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       // for phones that cut the icon to their own shape, and those that want a picture

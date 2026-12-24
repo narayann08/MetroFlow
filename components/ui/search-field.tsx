@@ -105,7 +105,7 @@ export function SearchField({
 
   return (
     <div className={cn("min-w-0", !isLabelHidden && "grid grid-cols-[minmax(40px,auto)_minmax(0,1fr)] items-center gap-x-1")}>
-      <label htmlFor={id} className={isLabelHidden ? "sr-only" : "text-sm text-soft"}>
+      <label htmlFor={id} className={isLabelHidden ? "sr-only" : "text-[15px]"}>
         {label}
       </label>
       <div className="relative">
@@ -139,7 +139,7 @@ export function SearchField({
           }}
           onBlur={close}
           onKeyDown={onKeyDown}
-          className="field pr-11 pl-9 text-ellipsis pointer-coarse:h-11"
+          className={cn("field pl-9 text-ellipsis pointer-coarse:h-11", text !== "" && "pr-11")}
         />
         {text !== "" && (
           <button
@@ -151,7 +151,7 @@ export function SearchField({
               inputRef.current?.focus()
             }}
             aria-label={`Clear ${label}`}
-            className="absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-[6px] text-muted-foreground transition-colors pointer-coarse:right-0 pointer-coarse:size-11 hover:bg-muted hover:text-foreground"
+            className="absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-colors pointer-coarse:right-0 pointer-coarse:size-11 hover:bg-muted hover:text-foreground"
           >
             <X className="size-4" strokeWidth={1.75} aria-hidden />
           </button>
@@ -164,7 +164,7 @@ export function SearchField({
             aria-label={label}
             tabIndex={-1} // a scrolling list is a Tab stop of its own, but this one closes when the field loses focus
             onMouseDown={(event) => event.preventDefault()} // dragging its scrollbar must not close it
-            className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-[12px] border border-border bg-card p-1 text-left shadow-[var(--shadow-float)]"
+            className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-md border border-border bg-card p-1 text-left text-foreground shadow-[var(--shadow-float)]"
           >
             {options.length === 0 && <li className="px-3 py-3 text-[13px] text-muted-foreground">{nothingFound}</li>}
             {options.map((option, index) => (
@@ -180,12 +180,12 @@ export function SearchField({
                 }}
                 onMouseMove={() => setActive(index)}
                 className={cn(
-                  "flex h-10 cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 text-sm pointer-coarse:h-11",
+                  "flex h-10 cursor-pointer items-center justify-between gap-3 rounded-sm px-3 text-[15px] pointer-coarse:h-11",
                   index === activeIndex && "bg-muted",
                 )}
               >
                 <span className="shrink-0">{option.name}</span>
-                <span lang={option.detailLang} className="min-w-0 flex-1 truncate text-right text-[12px] text-muted-foreground">
+                <span lang={option.detailLang} className="min-w-0 flex-1 truncate text-right text-[13px] text-muted-foreground">
                   {option.detail}
                 </span>
               </li>

@@ -1,57 +1,75 @@
 @import 'tailwindcss';
 
 /*
- * The site's design: surfaces, borders and text are near-neutral greys, and one blue is for what
- * can be pressed or is chosen. The four line colours are the only others (lib/metro-lines.ts).
+ * The site's design. Bright colour belongs to the four lines (lib/metro-lines.ts): a board, a tag
+ * or a strip in blue is about the Blue Line. Everything else is petrol or a pale tint of it,
+ * a colour that no line has, so nothing you can press is mistaken for a line.
  *
  * There is one theme, the light one. Every colour is a CSS variable on :root. Text colours pass
  * WCAG AA on the page background.
  */
 
 :root {
-  --background: #f7f7f8;
-  --foreground: #17171a;
-  --soft: #4f5157; /* secondary text */
-  --muted-foreground: #6c6e75; /* meta and captions, ~4.7:1 on the page */
+  --ink: #0f2f38; /* petrol: the header, the boards that belong to no line, text */
+  --background: #edf2f1;
+  --foreground: var(--ink);
+  --soft: #3d565d; /* secondary text */
+  --muted-foreground: #546b72; /* captions, ~5:1 on the page */
   --card: #ffffff;
-  --muted: #f1f1f3; /* raised: active rows, inputs, tracks */
+  --muted: #e6edec; /* raised: active rows, tracks */
 
-  --primary: #1f4ac9;
-  --primary-hover: #1a3fae;
+  --primary: var(--ink);
+  --primary-hover: #1c4753;
   --primary-foreground: #ffffff;
-  --accent: #1f4ac9;
-  --destructive: #c42b2b;
-  --warning: #9a5b00;
-  --border: rgb(23 23 26 / 0.08);
-  --border-strong: rgb(23 23 26 / 0.15);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -8px rgb(0 0 0 / 0.12);
-  --inverse: #17171a; /* tooltips and the map's hover label */
-  --inverse-foreground: #f4f4f5;
+  --accent: #00707c; /* links under the pointer, the ring around what has the keyboard */
+  --warning: #8a4b00;
+  --border: rgb(15 47 56 / 0.12);
+  --border-strong: rgb(15 47 56 / 0.24);
+  --shadow-float: 0 2px 6px rgb(15 47 56 / 0.12), 0 16px 32px -12px rgb(15 47 56 / 0.28);
 
-  --map-tiles: grayscale(1) contrast(0.9) brightness(1.05);
+  --on-ink: #ffffff;
+  --on-ink-soft: #b7cbd0;
+}
+
+/* On petrol the ring has to be light. */
+.on-ink {
+  --accent: #8fdde4;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.on-ink .link {
+  color: inherit;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+}
+
+/* Beside each other, the panel and the map: on a wide screen, and on a phone held sideways. */
+@custom-variant beside {
+  @media (min-width: 1024px), (min-width: 640px) and (orientation: landscape) {
+    @slot;
+  }
 }
 
 @theme inline {
-  --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-anek-gujarati), var(--font-anek), ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-ink: var(--ink);
+  --color-on-ink-soft: var(--on-ink-soft);
   --color-soft: var(--soft);
   --color-card: var(--card);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-destructive: var(--destructive);
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-ring: var(--accent);
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* signs have small corners */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -96,41 +114,20 @@
 }
 
 @layer components {
-  /* The width of a page that is only text. */
-  .shell {
-    width: 100%;
-    max-width: 1240px;
-    margin-inline: auto;
-    padding-inline: 16px;
-  }
-  @media (min-width: 640px) {
-    .shell {
-      padding-inline: 24px;
-    }
-  }
-  @media (min-width: 1024px) {
-    .shell {
-      padding-inline: 32px;
-    }
-  }
   /* The page opened with a station or a trip in its address: lib/first-paint.ts. */
   [data-linked] .metro-start {
     visibility: hidden;
-  }
-  @media (max-width: 1023px) {
-    [data-linked] .metro-intro {
-      display: none;
-    }
   }
   /* Figures that change: tabular digits, so numbers don't jitter as they update. */
   .readout {
     font-variant-numeric: tabular-nums;
   }
-  /* Large headlines: medium weight, so size and colour carry the hierarchy, not boldness. */
-  .display {
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    line-height: 1.05;
+  /* What is written on a sign: the typeface at its wider cut, heavy, close together. */
+  .sign {
+    font-weight: 700;
+    font-stretch: 108%;
+    letter-spacing: -0.012em;
+    line-height: 1.12;
   }
 
   /* One button: same height, radius and type everywhere. */
@@ -140,16 +137,19 @@
     justify-content: center;
     gap: 8px;
     height: 40px;
-    padding: 0 16px;
+    padding: 3px 16px 0; /* the typeface sits high in its line */
     border: 1px solid transparent;
     border-radius: var(--radius-md);
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 15px;
+    font-weight: 600;
     white-space: nowrap;
     user-select: none;
     transition-property: background-color, border-color, color, transform, opacity;
     transition-duration: 150ms;
     transition-timing-function: var(--ease-out);
+  }
+  .btn svg {
+    margin-top: -3px;
   }
   .btn:active:not(:disabled) {
     transform: scale(0.98);
@@ -174,19 +174,18 @@
     background: var(--card);
     border-color: var(--border-strong);
     color: var(--foreground);
-    box-shadow: var(--shadow-sm);
   }
   .btn-secondary:hover:not(:disabled) {
     background: var(--muted);
   }
-  .btn-ghost {
-    color: var(--soft);
+  /* On petrol. */
+  .btn-quiet {
+    border-color: rgb(255 255 255 / 0.35);
+    color: #ffffff;
   }
-  .btn-ghost:hover:not(:disabled) {
-    background: var(--muted);
-    color: var(--foreground);
+  .btn-quiet:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.12);
   }
-
   /* One text field: the same height and radius as a button. */
   .field {
     height: 40px;
@@ -194,14 +193,14 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
     background: var(--card);
-    padding: 0 12px;
+    padding: 3px 12px 0;
     font-size: 16px; /* 16px: anything smaller makes iPhones zoom in on focus */
     color: var(--foreground);
     transition: border-color 150ms var(--ease-out);
   }
   @media (min-width: 640px) and (pointer: fine) {
     .field {
-      font-size: 14px;
+      font-size: 15px;
     }
   }
   .field::placeholder {
@@ -238,13 +237,219 @@
   }
 }
 
-/* ---- Map: OSM tiles softened to grey so the line colours stand out ---- */
+/* ---- A train from above, on the map and on every strip: three dark cars with a white edge, so it
+   stands out from every line, the first one in the colour of its own (--c). It points to the right. ---- */
+.train,
+.mf-train i {
+  --joint: 1.5px;
+  position: absolute;
+  width: var(--train);
+  height: var(--train-width);
+  border: 1.5px solid #ffffff;
+  border-radius: 3px 9px 9px 3px / 3px 50% 50% 3px;
+  background:
+    linear-gradient(90deg, #0000 calc(33% - var(--joint)), #ffffff 0 33%, #0000 0 calc(66% - var(--joint)), #ffffff 0 66%, #0000 0),
+    linear-gradient(90deg, var(--ink) 66%, var(--c) 0);
+  background-origin: border-box;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.train {
+  --train: 27px;
+  --train-width: 11px;
+  translate: -50% -50%;
+}
+/* It rides at the right end of a box as long as its track. The box waits left of the track, where
+   it can't make the page wider, and slides in by as much of its own length as the train has gone.
+   Only a transform moves, so the page is not laid out again for every picture. */
+.ride {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  z-index: 1;
+  width: 100%;
+  pointer-events: none;
+  transition: transform 1000ms linear; /* as long as a step takes (hooks/use-moment.ts) */
+}
+/* Down a list of stops, where the box is one row high and waits above it. */
+.ride-down {
+  right: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ride {
+    transition: none;
+  }
+}
+.train-down {
+  --train: 34px;
+  --train-width: 15px;
+  top: var(--stop);
+  left: 50%;
+  rotate: 90deg;
+}
+
+/* ---- The strip: a line drawn straight (components/metro/line-strip.tsx) ---- */
+.strip {
+  --bar: 8px;
+  height: 40px;
+  padding: 16px 8px;
+}
+.strip-track {
+  position: relative;
+  height: var(--bar);
+}
+.strip-track u {
+  position: absolute;
+  height: 100%;
+}
+/* the track runs a little past its first and its last stop */
+.strip-track u:first-of-type {
+  box-sizing: content-box;
+  margin-left: -7px;
+  padding-left: 7px;
+  border-radius: 4px 0 0 4px;
+}
+.strip-track u:last-of-type {
+  box-sizing: content-box;
+  padding-right: 7px;
+  border-radius: 0 4px 4px 0;
+}
+.strip-track i {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  background: #ffffff;
+}
+.strip-track i[data-ring="true"] {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ink);
+}
+/* What can be pressed: the room around each stop, which names it under the pointer, and the trains. */
+.strip-track button {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  translate: -50%;
+}
+.strip-track button:hover {
+  z-index: 2;
+}
+.strip-track button:hover::before {
+  position: absolute;
+  inset: 0 calc(50% - 8px);
+  border: 3px solid var(--ink);
+  border-radius: 9999px;
+  background: #ffffff;
+  content: "";
+}
+.strip-track button::after {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  display: none;
+  translate: calc(var(--place) * -100%); /* from the first stop it grows to the right, from the last to the left */
+  padding: 3px 7px 0;
+  border-radius: 3px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  content: attr(data-name);
+}
+@media (hover: hover) {
+  .strip-track button:hover::after {
+    display: block;
+  }
+}
+.strip .train[data-pressable="true"] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.strip .train[data-pressable="true"]::after {
+  position: absolute;
+  inset: -5px -3px -3px;
+  content: "";
+}
+.strip .train[data-pressable="true"]:hover {
+  scale: 1.2;
+}
+
+.strip .train {
+  left: 100%;
+}
+/* to the right above the line, to the left below it: they run on the left, as on the map */
+.strip .train {
+  top: -7px;
+}
+.strip .train[data-back="true"] {
+  top: calc(100% + 7px);
+  rotate: 180deg;
+}
+.strip[data-one-way="true"] {
+  height: 32px;
+  padding-block: 12px;
+}
+.strip[data-one-way="true"] .train {
+  --train: 38px;
+  --train-width: 16px;
+  top: 50%;
+}
+
+/* ---- The board of a station: its line runs right across it, to the stations on both sides ---- */
+.board-line {
+  position: relative;
+  height: 20px;
+}
+.board-line span {
+  position: absolute;
+  top: 6px;
+  height: 8px;
+  background: currentColor;
+}
+.board-line i {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  translate: -50% -50%;
+  border: 4px solid currentColor;
+  border-radius: 9999px;
+  background: var(--board);
+}
+.board-line i[data-here="true"] {
+  width: 26px;
+  height: 26px;
+  border-width: 7px;
+}
+
+.board-link {
+  border-radius: 3px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 4px;
+}
+.board-link:hover {
+  text-decoration-color: currentColor;
+}
+/* The ring around what has the keyboard: the board's own text colour. */
+[style*="--board"] :focus-visible {
+  outline-color: currentColor;
+}
+
+/* ---- Map: the streets in the site's own colours, with a clear river ----
+   The filter is drawn in components/metro/metro-map-inner.tsx. */
 .leaflet-container {
-  background: var(--muted);
+  background: #dfe8e5;
   font-family: var(--font-sans);
 }
-.tf-paper-tiles {
-  filter: var(--map-tiles);
+.mf-tiles {
+  filter: url("#map-colours");
 }
 .leaflet-control-attribution {
   background: color-mix(in srgb, var(--card) 85%, transparent) !important;
@@ -260,7 +465,6 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
 }
 .leaflet-container .leaflet-bar a,
 .leaflet-container .leaflet-bar a:hover {
@@ -281,55 +485,55 @@
 /* The map: every line in its own colour, with a white edge so the yellow one stands
    out from the grey streets. data-size steps up with the zoom, data-trip fades all but the trip.
    The sizes of the trains come from components/metro/metro-map-sizes.ts. */
-.tf-metro-map {
-  --rail: 3px;
+.mf-metro-map {
+  --rail: 4px;
   --dot: 7px;
-  --change: 11px;
+  --change: 12px;
   --ring: 2px;
 }
-.tf-metro-map[data-size="far"] {
-  --rail: 4px;
-  --dot: 10px;
-  --change: 15px;
-  --ring: 2.5px;
-}
-.tf-metro-map[data-size="near"] {
-  --rail: 5px;
-  --dot: 13px;
+.mf-metro-map[data-size="far"] {
+  --rail: 7px;
+  --dot: 11px;
   --change: 18px;
   --ring: 2.5px;
 }
-.tf-metro-map[data-size="close"] {
-  --rail: 6px;
-  --dot: 15px;
+.mf-metro-map[data-size="near"] {
+  --rail: 8px;
+  --dot: 14px;
   --change: 21px;
-  --ring: 2.5px;
+  --ring: 3px;
 }
-.leaflet-container path:is(.tf-rail, .tf-rail-edge) {
+.mf-metro-map[data-size="close"] {
+  --rail: 9px;
+  --dot: 17px;
+  --change: 24px;
+  --ring: 3px;
+}
+.leaflet-container path:is(.mf-rail, .mf-rail-edge) {
   fill: none;
   stroke-opacity: 1;
   stroke-width: var(--rail);
   transition: stroke-opacity 200ms var(--ease-out);
 }
-.leaflet-container path.tf-rail-edge {
+.leaflet-container path.mf-rail-edge {
   stroke: var(--card);
   stroke-width: calc(var(--rail) + 4px);
 }
-.leaflet-container path.tf-rail-trip {
+.leaflet-container path.mf-rail-trip {
   stroke-width: calc(var(--rail) + 2px);
 }
-.leaflet-container path.tf-rail-edge.tf-rail-trip {
+.leaflet-container path.mf-rail-edge.mf-rail-trip {
   stroke-width: calc(var(--rail) + 7px);
 }
-.tf-metro-map[data-trip="true"] path:is(.tf-rail, .tf-rail-edge):not(.tf-rail-trip) {
+.mf-metro-map[data-trip="true"] path:is(.mf-rail, .mf-rail-edge):not(.mf-rail-trip) {
   stroke-opacity: 0.25;
 }
 
 /* A station: a white dot in its line's colour (--c). The bigger dark ones are where you change. */
-.tf-metro-stop {
+.mf-metro-stop {
   border-radius: 9999px;
 }
-.tf-metro-stop i {
+.mf-metro-stop i {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -341,70 +545,74 @@
   background: #ffffff;
   transition: scale 150ms var(--ease-out), opacity 200ms var(--ease-out);
 }
-.tf-metro-stop i[data-change="true"] {
+.mf-metro-stop i[data-change="true"] {
   width: var(--change);
   height: var(--change);
   border-width: calc(var(--ring) + 1px);
 }
-.tf-metro-stop:hover i {
+.mf-metro-stop:hover i {
   scale: 1.2;
 }
-.tf-metro-stop i[data-faded="true"] {
+.mf-metro-stop i[data-faded="true"] {
   opacity: 0.4;
 }
-.tf-metro-stop i[data-selected="true"] {
+.mf-metro-stop i[data-selected="true"] {
   scale: 1.2;
   box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 4px var(--foreground);
 }
 /* Its name: plain text with a white edge, or a dark label for the chosen one and on hover or focus. */
-.tf-metro-stop b,
-.tf-chosen b,
-.tf-here b {
+.mf-metro-stop b,
+.mf-chosen b,
+.mf-here b {
   position: absolute;
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
   text-shadow: 1.5px 0 #ffffff, -1.5px 0 #ffffff, 0 1.5px #ffffff, 0 -1.5px #ffffff, 1px 1px #ffffff, -1px 1px #ffffff, 1px -1px #ffffff, -1px -1px #ffffff;
 }
-.tf-metro-stop b[data-main="true"],
-.tf-chosen b[data-main="true"] {
+.mf-metro-stop b[data-main="true"],
+.mf-chosen b[data-main="true"] {
   font-weight: 700;
 }
-.tf-metro-stop b[data-shown="false"] {
+.mf-metro-stop b[data-shown="false"] {
   display: none;
   pointer-events: none; /* it comes up over the station above */
   bottom: calc(50% + 12px);
   left: 50%;
   translate: -50%;
 }
-.tf-metro-stop:is(:hover, :focus-visible) b[data-shown="false"] {
+.mf-metro-stop:is(:hover, :focus-visible) b[data-shown="false"] {
   display: block;
 }
 @media (hover: none) {
   /* a phone keeps the last tapped station "hovered", also when the tap was for a train */
-  .tf-metro-stop:hover:not(:focus-visible) b[data-shown="false"] {
+  .mf-metro-stop:hover:not(:focus-visible) b[data-shown="false"] {
     display: none;
   }
 }
-.tf-metro-stop b[data-selected="true"],
-.tf-chosen b,
-.tf-metro-stop:is(:hover, :focus-visible) b[data-shown="false"] {
+.mf-metro-stop b[data-selected="true"],
+.mf-chosen b,
+.mf-metro-stop:is(:hover, :focus-visible) b[data-shown="false"] {
   padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--inverse);
-  color: var(--inverse-foreground);
+  border-radius: 3px;
+  background: var(--ink);
+  color: #ffffff;
   text-shadow: none;
 }
-.tf-metro-stop:focus-visible {
+.mf-metro-stop:focus-visible {
   z-index: 9000 !important; /* Leaflet sets the order on the element itself */
 }
 
-/* A train: a dark carriage with a white edge, so it stands out from every line, and a nose in
-   the colour of its own. It runs on the left of the track, as trains do here, so two that pass
-   stay apart and the stations stay in sight. */
+/* With a train chosen, its label comes first: the station's own may lie under it. */
+.mf-metro-map[data-follows="true"] .mf-chosen {
+  display: none;
+}
+
+/* A train runs on the left of the track, as trains do here, so two that pass stay apart and the
+   stations stay in sight. */
 .leaflet-container .leaflet-metro-trains-pane {
   z-index: 620; /* above the stations (600), below the labels (650) */
   pointer-events: none;
@@ -412,57 +620,43 @@
 .leaflet-container[data-on-train] {
   cursor: pointer;
 }
-.leaflet-container[data-on-train] .tf-metro-stop:hover b[data-shown="false"] {
+.leaflet-container[data-on-train] .mf-metro-stop:hover b[data-shown="false"] {
   display: none; /* a click would choose the train, not the station */
 }
-.tf-train i {
-  position: absolute;
-  width: var(--train);
-  height: var(--train-width);
+.mf-train i {
+  border-width: 2px;
   margin: calc(var(--train-width) / -2) 0 0 calc(var(--train) / -2);
-  border: 2px solid #ffffff;
-  border-radius: 4px 7px 7px 4px / 4px 50% 50% 4px;
-  background: var(--foreground);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
-  /* the carriage is drawn pointing east, and --turn counts from north */
+  /* it is drawn pointing east, and --turn counts from north */
   transform: rotate(calc(var(--turn) - 90deg)) translateY(calc(var(--train-side) * -1));
   transition: opacity 200ms var(--ease-out);
 }
-.tf-train i::after {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 42%;
-  border-radius: 0 6px 6px 0 / 0 50% 50% 0;
-  background: var(--c);
-  content: "";
-}
-.tf-train[data-faded="true"] i {
+.mf-train[data-faded="true"] i {
   opacity: 0.3;
 }
 /* One that is coming to the chosen station is bigger; the chosen one has the ring of a chosen station. */
-.tf-train[data-coming="true"] i,
-.tf-train[data-chosen="true"] i {
+.mf-train[data-coming="true"] i,
+.mf-train[data-chosen="true"] i {
   scale: 1.2;
 }
-.tf-train:is([data-coming="true"], [data-chosen="true"]) {
+.mf-train:is([data-coming="true"], [data-chosen="true"]) {
   z-index: 9000 !important; /* over the other trains. Leaflet sets the order on the element itself */
 }
-.tf-train[data-chosen="true"] i {
+.mf-train[data-chosen="true"] i {
   box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 4px var(--foreground);
 }
 /* The minutes above it, and the chosen one's label below. --x and --y lead to the middle of the train. */
-.tf-train b,
-.tf-train span {
+.mf-train b,
+.mf-train span {
   position: absolute;
   left: var(--x);
   top: var(--y);
-  border-radius: 6px;
+  border-radius: 3px;
   font-family: var(--font-sans);
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
 }
-.tf-train b {
+.mf-train b {
   padding: 1px 6px;
   border: 1.5px solid var(--foreground);
   background: #ffffff;
@@ -471,58 +665,58 @@
   font-variant-numeric: tabular-nums;
   translate: calc(-50% + var(--tag-x, 0px)) calc(-50% + var(--tag-y, 0px));
 }
-.tf-train span {
+.mf-train span {
   padding: 4px 8px;
-  background: var(--inverse);
-  color: var(--inverse-foreground);
+  background: var(--ink);
+  color: #ffffff;
   font-weight: 500;
   translate: calc(-50% + var(--shift, 0px)) calc(var(--half) + 9px);
 }
-.tf-metro-map[data-size="tiny"] .tf-train b {
+.mf-metro-map[data-size="tiny"] .mf-train b {
   padding: 0 4px;
   font-size: 11px;
   line-height: 15px;
 }
-.tf-train b[data-hidden="true"] {
+.mf-train b[data-hidden="true"] {
   visibility: hidden; /* its size still counts, for when there is room again */
 }
-.tf-train[data-low="true"] span {
+.mf-train[data-low="true"] span {
   translate: calc(-50% + var(--shift, 0px)) calc(-100% - var(--half) - 9px);
 }
-.tf-train b:empty,
-.tf-train:not([data-chosen="true"]) span {
+.mf-train b:empty,
+.mf-train:not([data-chosen="true"]) span {
   display: none;
 }
-.tf-train em {
+.mf-train em {
   display: block;
   font-style: normal;
 }
 /* The slide between two steps, as long as a step takes. Off while the map zooms. */
-.leaflet-metro-trains-pane[data-sliding] .tf-train {
+.leaflet-metro-trains-pane[data-sliding] .mf-train {
   transition: transform 1000ms linear;
 }
-.leaflet-metro-trains-pane[data-sliding] .tf-train i {
+.leaflet-metro-trains-pane[data-sliding] .mf-train i {
   transition: transform 1000ms linear, opacity 200ms var(--ease-out);
 }
 /* The label of the train under the pointer: what it is, then when. */
-.leaflet-tooltip.tf-map-label {
+.leaflet-tooltip.mf-map-label {
   width: max-content;
   max-width: min(300px, calc(100vw - 24px));
   white-space: normal;
   text-wrap: balance;
 }
-.leaflet-tooltip.tf-map-label span {
+.leaflet-tooltip.mf-map-label span {
   display: block;
 }
-.leaflet-tooltip.tf-map-label::before {
+.leaflet-tooltip.mf-map-label::before {
   content: none;
 }
-.leaflet-tooltip.tf-map-label span + span,
-.tf-train em + em {
-  color: color-mix(in srgb, var(--inverse-foreground) 78%, transparent);
+.leaflet-tooltip.mf-map-label span + span,
+.mf-train em + em {
+  color: color-mix(in srgb, #ffffff 78%, transparent);
 }
 
-.tf-here i {
+.mf-here i {
   position: absolute;
   width: 14px;
   height: 14px;
@@ -532,16 +726,16 @@
   background: var(--accent);
   box-shadow: 0 0 0 1.5px var(--accent);
 }
-.tf-here b {
+.mf-here b {
   color: var(--accent);
   font-weight: 600;
 }
 
-.leaflet-tooltip.tf-tooltip {
-  background: var(--inverse);
-  color: var(--inverse-foreground);
+.leaflet-tooltip.mf-tooltip {
+  background: var(--ink);
+  color: #ffffff;
   border: none;
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 4px 8px;
   box-shadow: var(--shadow-float);
   font-family: var(--font-sans);

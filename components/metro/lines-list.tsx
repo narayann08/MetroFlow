@@ -1,50 +1,62 @@
 /**
- * lines-list.tsx: the four metro lines from end to end. Its figures come from the timetable
- * (lines-now.tsx); until that has arrived, the same list stands there without them.
+ * lines-list.tsx: the four metro lines, each drawn from end to end with its trains on it. The
+ * trains and the figures come from the timetable (lines-now.tsx); until that has arrived, the
+ * same list stands there without them.
  */
 
 import { LineMark } from "@/components/metro/line-mark"
+import { LineStrip } from "@/components/metro/line-strip"
 import { Skeleton } from "@/components/ui/skeleton"
 import { LINE_IDS, type LineId } from "@/lib/metro-lines"
-import { stations } from "@/lib/metro/metroData"
+import type { StripTrain } from "@/lib/metro-strip"
+import { type Station, stations } from "@/lib/metro/metroData"
 import { lineStations } from "@/lib/metro/segmentTimings"
-import { cn } from "@/lib/utils"
+
+const STOPS = Object.fromEntries(LINE_IDS.map((line) => [line, lineStations[line].map((id) => stations[id])])) as Record<LineId, Station[]>
+const isChange = (station: Station) => !!station.isInterchange
 
 export interface LineFigures {
   /** "every 12 min", or that there are none now. */
   often: string
-  hasTrains: boolean
   /** "3 trains", or null when that says nothing new. */
   running: string | null
-  /** Under a line without trains: the first one, or the bus. */
+  /** Of a line without trains: when the first one leaves, or the bus. */
   whyNone: string | null
+  trains: StripTrain[]
 }
 
-function endsOf(line: LineId): string {
-  const ids = lineStations[line]
-  return `${stations[ids[0]].name} to ${stations[ids[ids.length - 1]].name}`
+interface LinesListProps {
+  figures: Record<LineId, LineFigures> | null
+  onStation?: (stationId: string) => void
+  onTrain?: (trainId: string) => void
 }
 
-export function LinesList({ figures }: { figures: Record<LineId, LineFigures> | null }) {
+export function LinesList({ figures, onStation, onTrain }: LinesListProps) {
   return (
     <section>
-      <h2 tabIndex={-1} className="text-[17px] leading-6 font-semibold">
+      <h2 tabIndex={-1} className="sign text-[19px]">
         The metro right now
       </h2>
-      <ul className="readout mt-3 border-b border-border" aria-busy={figures === null}>
+      <ul className="readout mt-4 space-y-4" aria-busy={figures === null}>
         {LINE_IDS.map((line) => {
           const now = figures?.[line]
+          const stops = STOPS[line]
           return (
-            <li key={line} className="border-t border-border py-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <LineMark line={line} className="text-[15px] leading-6 font-medium" />
-                {now ? <span className={cn("shrink-0 text-sm", !now.hasTrains && "text-soft")}>{now.often}</span> : <Skeleton className="h-3.5 w-24" />}
+            <li key={line}>
+              <div className="flex items-baseline justify-between gap-3 text-[15px] leading-6">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                  <LineMark line={line} />
+                  {now ? now.often : <Skeleton className="h-3.5 w-24" />}
+                </span>
+                {now?.running && <span className="shrink-0 text-soft">{now.running}</span>}
               </div>
-              <p className="flex items-baseline justify-between gap-3 text-[13px] leading-5 text-soft">
-                <span>{endsOf(line)}</span>
-                {now?.running && <span className="shrink-0">{now.running}</span>}
+              {now?.whyNone && <p className="mt-1 text-sm leading-5 text-soft">{now.whyNone}</p>}
+              <LineStrip stops={stops} trains={now?.trains ?? []} isRing={isChange} onStation={onStation} onTrain={onTrain} />
+              <p className="flex justify-between gap-3 text-sm leading-5 text-soft">
+                <span>{stops[0].name}</span>
+                <span className="sr-only"> to </span>
+                <span>{stops[stops.length - 1].name}</span>
               </p>
-              {now?.whyNone && <p className="mt-0.5 text-[13px] leading-5">{now.whyNone}</p>}
             </li>
           )
         })}

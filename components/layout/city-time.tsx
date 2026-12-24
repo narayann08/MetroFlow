@@ -10,5 +10,11 @@ import { clock } from "@/lib/format"
 
 export function CityTime() {
   const now = useNowIst()
-  return now && <p className="readout text-sm text-soft">{clock(now)} in Ahmedabad</p>
+  if (!now) return null
+  return (
+    <p className="readout text-[15px] text-on-ink-soft">
+      {clock(now)}
+      <span className="max-[359px]:hidden"> in Ahmedabad</span>
+    </p>
+  )
 }

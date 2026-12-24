@@ -9,6 +9,7 @@ MetroFlow is not connected to Gujarat Metro (GMRC), which runs the metro.
 - **Next trains** at all 54 stations, in every direction, with the last train of the day.
 - **Trips** between any two stations: when to leave, when you get there, where to change, and what it costs.
 - **The trains on the map.** Press one to follow it and see its time at every stop.
+- **The four lines at a glance**, drawn straight like the strip above the doors of a metro car, with every train in its place.
 - **Search** in English, Gujarati or Hindi, by a place nearby ("Zydus Hospital"), and with typing mistakes.
 - **Without internet.** After one visit the site opens in a tunnel too, with all its times.
 - **A link for everything.** A station or a trip is in the address, so it can be sent to someone.
@@ -51,6 +52,7 @@ There is no server or database. The whole timetable is part of the site.
 | `lib/metro/` | The timetable, the stations, the fares and the trip planner |
 | `lib/metro-*.ts` | What this site works out from them: the board of a station, a trip, where every train is |
 | `components/metro/` | The page: the map, the panel beside it and the search |
+| `app/globals.css` | The colours, and how trains, lines and boards are drawn |
 | `public/sw.js` | Keeps a copy of the page for when there is no internet |
 
 Three things to update by hand: the timetable when GMRC changes it (`lib/metro/`), its frequency chart (`lib/metro-frequency.ts`), and the public holidays once a year (`lib/holidays.ts`).
@@ -58,6 +60,7 @@ Three things to update by hand: the timetable when GMRC changes it (`lib/metro/`
 ## Credits
 
 - Timetable and fares: [Gujarat Metro (GMRC)](https://www.gujaratmetrorail.com)
+- Typeface: [Anek Gujarati](https://github.com/EkType/Anek) by Ek Type, under the [SIL Open Font License](app/fonts/OFL.txt)
 - Map, station positions and track: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL
 
 The code is under the [MIT licence](LICENSE).

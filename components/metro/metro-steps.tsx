@@ -27,7 +27,7 @@ export function countdown(time: string, now: string, isAbout: boolean): string |
 /** How often Blue Line trains run: the only thing GMRC says about them, so it stays beside our times. */
 export function HowOften({ every, className }: { every: string; className?: string }) {
   return (
-    <p className={cn("text-[13px] leading-5 text-soft", className)}>
+    <p className={cn("text-sm leading-5 text-soft", className)}>
       Every {every}&nbsp;min
     </p>
   )
@@ -47,17 +47,17 @@ export function TrainTimes({ trip, now }: { trip: MetroTrip; now: string | null 
   const hasTime = trip.isNextDay || !now || countdown(first, now, false) === null // the headline says when it leaves
   const there = (index: number) => said(trip.arrives[index], trip.usesBlue)
   return (
-    <div className="readout mt-1 text-sm leading-6">
+    <div className="readout mt-2 text-[15px] leading-6">
       <p>
         {hasTime ? "Gets" : `${said(first, trip.startsOnBlue).replace(/^a/, "A")}, gets`} there {there(0)}
       </p>
       {!trip.isNextDay &&
         later.map((time, index) => (
-          <p key={time} className="text-soft">
+          <p key={time}>
             then {said(time, trip.startsOnBlue)}, gets there {there(index + 1)}
           </p>
         ))}
-      {trip.every && <HowOften every={trip.every} className="mt-1" />}
+      {trip.every && <HowOften every={trip.every} className="mt-1 text-current" />}
     </div>
   )
 }
@@ -66,13 +66,13 @@ export function TripFacts({ trip, from, to, className }: { trip: MetroTrip; from
   // every ride but the last one ends where you change
   const changes = trip.legs.slice(0, -1).map((leg) => leg.stops[leg.stops.length - 1].name)
   return (
-    <ul className={cn("readout space-y-1.5 text-sm", className)}>
+    <ul className={cn("readout space-y-1.5 text-[15px]", className)}>
       <li>
         {trip.usesBlue ? "About " : ""}
-        {trip.minutes}&nbsp;min, {from.name} to {to.name}
+        <strong className="font-semibold">{trip.minutes}&nbsp;min</strong>, {from.name} to {to.name}
       </li>
       <li>{changes.length > 0 ? `Change at ${changes.join(" and ")}` : "No change"}</li>
-      <li>₹{trip.fare}, or 10% less with a National Common Mobility Card</li>
+      <li><strong className="font-semibold">₹{trip.fare}</strong>, or 10% less with a National Common Mobility Card</li>
       {trip.last && <li>Last train {said(trip.last, trip.startsOnBlue)}</li>}
     </ul>
   )
@@ -81,7 +81,7 @@ export function TripFacts({ trip, from, to, className }: { trip: MetroTrip; from
 /** Something to know before leaving, in one or two sentences. */
 export function Caution({ children }: { children: ReactNode }) {
   return (
-    <p className="flex items-start gap-2 text-[13px] leading-5 text-warning">
+    <p className="flex items-start gap-2 text-sm leading-5 text-warning">
       <TriangleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
       <span>{children}</span>
     </p>
@@ -100,7 +100,7 @@ export function HolidayNote({ holiday, isToday }: { holiday: string; isToday: bo
 /** From GMRC's chart of December 2026 (lib/metro-frequency.ts). */
 export function GiftCityBus() {
   return (
-    <p className="readout text-[13px] leading-5 text-soft">
+    <p className="readout text-sm leading-5 text-soft">
       From {clock("10:18")} to {clock("16:06")} GMRC runs a bus between GNLU and GIFT City instead of trains.
     </p>
   )
@@ -129,14 +129,14 @@ function Ride({ leg, isAbout }: { leg: MetroLeg; isAbout: boolean }) {
   if (leg.stops.length === 1) return <p>{text}1&nbsp;stop</p>
   return (
     <details className="group">
-      <summary className="list-none rounded-[6px] transition-colors hover:text-accent pointer-coarse:-my-2.5 pointer-coarse:py-2.5 [&::-webkit-details-marker]:hidden">
+      <summary className="list-none rounded-sm transition-colors hover:text-accent pointer-coarse:-my-2.5 pointer-coarse:py-2.5 [&::-webkit-details-marker]:hidden">
         {text}
         <span className="whitespace-nowrap">
           {leg.stops.length} stops
           <ChevronDown className="ml-1 inline size-4 align-[-3px] text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" strokeWidth={1.75} aria-hidden />
         </span>
       </summary>
-      <div className="readout mt-2 text-[13px] leading-5 text-soft">
+      <div className="readout mt-2 text-sm leading-5 text-soft">
         {isAbout && <p className="mb-1.5">These times are approximate.</p>}
         <ol className="max-w-[320px] space-y-1">
           {leg.stops.map((stop, index) => (
@@ -184,13 +184,13 @@ export function MetroSteps({ trip, start, end }: { trip: MetroTrip; start: React
     )
   })
   return (
-    <ol className="text-sm leading-6" aria-label="The metro trip, step by step">
+    <ol className="text-[15px] leading-6" aria-label="The metro trip, step by step">
       {steps.map(({ time, isAbout = false, text, above, below }, index) => (
         <li key={index} className="flex gap-3">
-          <span className={cn("readout shrink-0 text-right text-[13px]", trip.usesBlue ? "w-[92px]" : "w-[58px]")}>{time && said(time, isAbout)}</span>
+          <span className={cn("readout shrink-0 text-right text-sm", trip.usesBlue ? "w-[96px]" : "w-[58px]")}>{time && said(time, isAbout)}</span>
           {/* rides are the odd rows: track without a stop on it */}
           <Rail above={above} below={below} dot={index % 2 === 0 ? "place" : undefined} />
-          <div className={cn("min-w-0 flex-1", below && "pb-4")}>{text}</div>
+          <div className={cn("min-w-0 flex-1", below && "pb-5")}>{text}</div>
         </li>
       ))}
     </ol>

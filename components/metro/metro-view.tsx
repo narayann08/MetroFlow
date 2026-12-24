@@ -14,9 +14,8 @@ import { MetroFrame } from "@/components/metro/metro-frame"
 import { MetroMap } from "@/components/metro/metro-map"
 import { HolidayNote } from "@/components/metro/metro-steps"
 import { NearestStation } from "@/components/metro/nearest-station"
-import { StationPanel } from "@/components/metro/station-panel"
 import { StationPicker } from "@/components/metro/station-picker"
-import { TripAnswer, TripFields, type TripEnds } from "@/components/metro/trip-panel"
+import { TripFields, type TripEnds } from "@/components/metro/trip-fields"
 import { AddressWatcher, useMetroChoice, type MetroMode } from "@/components/metro/use-metro-choice"
 import { Segmented, type SegmentOption } from "@/components/ui/segmented"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -59,7 +58,7 @@ function scrollToAnswer(answer: Element | null) {
 
 function Hint({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-sm leading-6 text-soft" data-first>
+    <p className="text-[15px] leading-6" data-first>
       {children}
     </p>
   )
@@ -81,7 +80,7 @@ function useMetroTimes(): MetroTimes | null {
 /** The room of a board or a trip until the timetable has arrived. */
 function AnswerLoading() {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Loading the metro times">
+    <div className="space-y-3 pt-5" aria-busy="true" aria-label="Loading the metro times">
       <Skeleton className="h-7 w-40" />
       <Skeleton className="h-24 w-full" />
       <Skeleton className="h-24 w-full" />
@@ -245,76 +244,76 @@ export function MetroView() {
           coming={coming}
         />
       }
-      modes={
-        <Segmented options={MODES} value={mode} onChange={switchMode} label="What to show" className="metro-start shrink-0 pointer-coarse:[&_[role=radio]]:h-11" />
+      controls={
+        <div className="metro-start mt-4 space-y-3">
+          <Segmented options={MODES} value={mode} onChange={switchMode} label="What to show" className="pointer-coarse:[&_[role=radio]]:h-11" />
+          {mode === "station" ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+              <StationPicker label="Metro station" isLabelHidden placeholder="Search station or place" value={station} onChange={pickStation} />
+              <NearestStation
+                key={handPicks}
+                onFound={(id, position) => {
+                  setHere(position)
+                  openStation(id)
+                }}
+              />
+            </div>
+          ) : (
+            <TripFields from={from} to={to} focusOn={focusOn} onChange={pickTrip} />
+          )}
+        </div>
       }
-      hasChoice={selectedId !== null || shownTrip !== null || trainId !== null}
     >
       <Suspense>
         <AddressWatcher />
       </Suspense>
-      <div className="metro-start mb-6">
-        {mode === "station" ? (
-          <div className="space-y-2">
-            <StationPicker label="Metro station" isLabelHidden placeholder="Search a station or a place" value={station} onChange={pickStation} />
-            <NearestStation
-              key={handPicks}
-              onFound={(id, position) => {
-                setHere(position)
-                openStation(id)
-              }}
-            />
-          </div>
-        ) : (
-          <TripFields from={from} to={to} focusOn={focusOn} onChange={pickTrip} />
-        )}
-      </div>
       <p role="status" className="sr-only">
         {mode === "station" && station ? `Showing ${station.name}` : ""}
         {mode === "trip" ? (from && to ? `Showing the trip from ${from.name} to ${to.name}` : tripHint) : ""}
       </p>
       <div ref={answer}>
         {twice && (
-          <p role="alert" className="mb-4 text-sm leading-6 text-warning">
+          <p role="alert" className="py-4 text-[15px] leading-6 text-warning">
             {twice} can&apos;t be both the start and the end. Choose another station.
           </p>
         )}
         {isOffline && (
-          <p role="status" className="mb-5 text-sm leading-6 text-warning">
+          <p role="status" className="py-4 text-[15px] leading-6 text-warning">
             You have no internet. The times, the trips and the trains work without it, only the streets on the map are missing.
           </p>
         )}
         {holiday && (
-          <div className="mb-5">
+          <div className="py-3">
             <HolidayNote holiday={holiday} isToday />
           </div>
         )}
         {times && trainId && <times.TrainPanel key={trainId} trainId={trainId} backLabel={backLabel} onBack={closeTrain} onStation={openStop} />}
         {/* hidden, not gone: on the way back it is as it was */}
         <div hidden={trainId !== null}>
-          {hasAnswer && (!times || !now) ? (
+          {hasAnswer && !(times && now) ? (
             <AnswerLoading />
-          ) : mode === "station" && station && now ? (
-            <StationPanel
+          ) : mode === "station" && station && times && now ? (
+            <times.StationPanel
               station={station}
               rows={board}
               time={now}
               running={running}
               onShowTrain={openTrain}
+              onStation={openStop}
               onTripFrom={() => startTrip({ from: station.id })}
               onTripTo={() => startTrip({ to: station.id })}
             />
-          ) : from && to && trip && now ? (
-            <TripAnswer trip={trip} from={from} to={to} time={now} running={running} onShowTrain={openTrain} />
+          ) : from && to && trip && times && now ? (
+            <times.TripAnswer trip={trip} from={from} to={to} time={now} running={running} onShowTrain={openTrain} />
           ) : (
-            <div className="metro-start space-y-6">
-              <Hint>{mode === "station" ? "Choose a station on the map, or search for one, to see its next trains." : tripHint}</Hint>
-              {!from && !to && (times && today && now ? <times.LinesNow date={today} time={now} /> : <LinesList figures={null} />)}
+            <div className="metro-start space-y-6 pt-5">
+              <Hint>{mode === "station" ? "Choose a station on the map, or search for one, to see its next trains. Press a train to follow it." : tripHint}</Hint>
+              {!from && !to && (times && today && now ? <times.LinesNow date={today} time={now} onStation={pickStation} onTrain={openTrain} /> : <LinesList figures={null} />)}
             </div>
           )}
         </div>
       </div>
-      <p className="mt-auto pt-8 text-[12px] leading-5 text-muted-foreground">
+      <p className="mt-auto pt-8 text-[13px] leading-5 text-muted-foreground">
         Trains are placed by the timetable, not by GPS. GMRC prints exact times only for trains to and from Gandhinagar and GIFT City. Other
         Red Line trains can be a minute or two off. For the Blue Line it prints only how often trains run, so our times there are worked out
         from that and say &quot;about&quot;. Timetable and fares: Gujarat Metro (GMRC). {SITE_NAME} is not connected to GMRC.

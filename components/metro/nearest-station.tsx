@@ -2,7 +2,8 @@
 
 /**
  * nearest-station.tsx: the button that finds the metro station nearest to the visitor. The
- * station is worked out here, from the position hooks/use-my-position.ts asks the browser for.
+ * station is worked out here, from the position hooks/use-my-position.ts asks the browser for. It is
+ * two cells of the grid around it: the button beside the search, and what it found under both.
  */
 
 import { LocateFixed } from "lucide-react"
@@ -23,14 +24,14 @@ export function NearestStation({ onFound }: { onFound: (stationId: string, here:
   }, "Search for a station, or choose one on the map.")
 
   return (
-    <div className="space-y-2">
-      <button type="button" className="btn btn-secondary w-full pointer-coarse:h-11" onClick={find}>
-        <LocateFixed className="size-4" strokeWidth={1.75} aria-hidden />
-        {isAsking ? "Finding your position" : "Nearest station"}
+    <>
+      <button type="button" className="btn btn-quiet px-3 pointer-coarse:h-11" aria-label={isAsking ? "Finding your position" : "Nearest station"} onClick={find}>
+        <LocateFixed className={isAsking ? "size-4 animate-spin motion-reduce:animate-none" : "size-4"} strokeWidth={2} aria-hidden />
+        Nearest
       </button>
-      <p role="status" className={message?.isProblem ? "text-[13px] leading-5 text-warning" : "text-[13px] leading-5 text-soft"}>
+      <p role="status" className="col-span-2 text-sm leading-5 text-on-ink-soft">
         {message?.text}
       </p>
-    </div>
+    </>
   )
 }

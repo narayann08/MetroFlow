@@ -12,9 +12,9 @@ const SOURCES = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-card">
-      <div className="grid gap-x-12 gap-y-8 px-4 py-10 text-sm leading-6 sm:px-6 md:grid-cols-2 lg:max-w-[1100px]">
-        <div className="max-w-[52ch] space-y-3 text-soft">
+    <footer className="on-ink">
+      <div className="grid gap-x-12 gap-y-8 px-4 py-12 text-[15px] leading-6 sm:px-6 md:grid-cols-2 lg:max-w-[1100px]">
+        <div className="max-w-[56ch] space-y-3 text-on-ink-soft">
           <p>
             {SITE_NAME} is a personal project, and it can be wrong. Before a trip that matters, check the times at the station.
           </p>
@@ -23,7 +23,7 @@ export function SiteFooter() {
         <dl className="space-y-2">
           {SOURCES.map(({ what, href, who }) => (
             <div key={href} className="flex flex-wrap gap-x-2">
-              <dt className="text-soft">{what}:</dt>
+              <dt className="text-on-ink-soft">{what}:</dt>
               <dd>
                 <a href={href} target="_blank" rel="noreferrer" className="link pointer-coarse:inline-block pointer-coarse:py-2.5">
                   {who}
