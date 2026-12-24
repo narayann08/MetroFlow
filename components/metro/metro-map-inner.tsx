@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * metro-map-inner.tsx: the whole metro on a soft grey map: the four lines on their real
+ * metro-map-inner.tsx: the whole metro on a quiet map: the four lines on their real
  * track, the 54 stations, and the trains where the timetable has them.
  *
  * A station is a button: click, tap or Enter chooses it. A train can be clicked or tapped too.
@@ -108,7 +108,7 @@ function stationIcon(station: Station, place: NamePlace | null, size: Size, isSe
   const name = escapeHtml(station.name)
   const lines = station.lines.map((line) => LINES[line].name).join(" and ")
   return L.divIcon({
-    className: "tf-metro-stop",
+    className: "mf-metro-stop",
     iconSize: [hit, hit],
     // Leaflet makes the marker a button; the last part is its name for screen readers
     html:
@@ -204,7 +204,7 @@ function Stations({
 
   const herePlace = here && places.get(here.id)
   const hereIcon = useMemo(
-    () => herePlace && L.divIcon({ className: "tf-here", iconSize: [0, 0], html: `<i></i><b style="${nameStyle(herePlace, "0px")}">${HERE_NAME}</b>` }),
+    () => herePlace && L.divIcon({ className: "mf-here", iconSize: [0, 0], html: `<i></i><b style="${nameStyle(herePlace, "0px")}">${HERE_NAME}</b>` }),
     [herePlace],
   )
 
@@ -216,7 +216,7 @@ function Stations({
       chosen &&
       chosenPlace &&
       L.divIcon({
-        className: "tf-chosen",
+        className: "mf-chosen",
         iconSize: [0, 0],
         html: `<b style="${nameStyle(chosenPlace, "0px")}" data-main="${!!chosen.isInterchange}" aria-hidden="true">${escapeHtml(chosen.name)}</b>`,
       }),
@@ -354,7 +354,24 @@ function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
 }
 
 const MAP_BUTTON =
-  "inline-flex h-8 pointer-coarse:h-11 items-center gap-1.5 rounded-full border border-border-strong bg-card/95 px-3 text-[12px] font-medium shadow-[var(--shadow-sm)] transition-colors hover:bg-muted"
+  "inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 pt-[3px] text-[15px] font-semibold transition-colors hover:bg-muted"
+
+/**
+ * The colours of the streets. The pictures from OpenStreetMap come in many colours, some close to
+ * those of the lines. The first step sorts them: how much of the river's blue there is, how light it is,
+ * and how much of a road's orange. The second paints with that: a pale green-grey city, white roads,
+ * a clear blue river.
+ */
+function MapColours() {
+  return (
+    <svg className="absolute size-0" aria-hidden>
+      <filter id="map-colours" colorInterpolationFilters="sRGB">
+        <feColorMatrix values="-4 0 4 0 -0.1  0.3 0.59 0.11 0 0  3 0 -3 0 -0.15  0 0 0 1 0" />
+        <feColorMatrix values="-0.4 0.55 0.3 0 0.39  -0.13 0.5 0.2 0 0.47  0 0.45 0.2 0 0.5  0 0 0 1 0" />
+      </filter>
+    </svg>
+  )
+}
 
 const NO_PARTS: TripPart[] = []
 const NONE_COMING: ComingTrain[] = []
@@ -382,7 +399,8 @@ export default function MetroMapInner({
 
   return (
     // the sizes and the fading are in globals.css, by these two attributes
-    <div className="tf-metro-map h-full w-full" style={sizeStyle(sizeAt(zoom))} data-size={sizeAt(zoom)} data-trip={!!trip}>
+    <div className="mf-metro-map h-full w-full" style={sizeStyle(sizeAt(zoom))} data-size={sizeAt(zoom)} data-trip={!!trip} data-follows={trainId !== null}>
+      <MapColours />
       <MapContainer
         bounds={NETWORK}
         boundsOptions={networkFrame()}
@@ -398,23 +416,23 @@ export default function MetroMapInner({
       >
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          className="tf-paper-tiles"
+          className="mf-tiles"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         <AttributionControl prefix={false} />
         <WheelZoomAfterClick />
         {/* every white edge first, so no line's edge cuts through another line */}
         {TRACKS.map(({ id, path }) => (
-          <Polyline key={`${id}-edge`} positions={path} className="tf-rail-edge" interactive={false} />
+          <Polyline key={`${id}-edge`} positions={path} className="mf-rail-edge" interactive={false} />
         ))}
         {TRACKS.map(({ id, path }) => (
-          <Polyline key={id} positions={path} color={LINES[id].color} className="tf-rail" interactive={false} />
+          <Polyline key={id} positions={path} color={LINES[id].color} className="mf-rail" interactive={false} />
         ))}
         {parts.map(({ line, track }) => (
-          <Polyline key={`${tripKey}-${line}-edge`} positions={track} className="tf-rail-edge tf-rail-trip" interactive={false} />
+          <Polyline key={`${tripKey}-${line}-edge`} positions={track} className="mf-rail-edge mf-rail-trip" interactive={false} />
         ))}
         {parts.map(({ line, track }) => (
-          <Polyline key={`${tripKey}-${line}`} positions={track} color={LINES[line].color} className="tf-rail tf-rail-trip" interactive={false} />
+          <Polyline key={`${tripKey}-${line}`} positions={track} color={LINES[line].color} className="mf-rail mf-rail-trip" interactive={false} />
         ))}
         <Framing trip={trip} selectedId={selectedId} resetToken={resetToken} onMovedChange={setIsMoved} />
         <ZoomWatcher onZoom={setZoom} />
@@ -425,7 +443,7 @@ export default function MetroMapInner({
         <Taps trainsRef={trainsRef} onSelect={onSelect} onSelectTrain={onSelectTrain} />
       </MapContainer>
       {trainCount !== null && (
-        <p className="readout pointer-events-none absolute top-3 right-3 z-[1000] flex h-8 items-center rounded-full border border-border-strong bg-card/95 px-3 text-[12px] font-medium shadow-[var(--shadow-sm)]">
+        <p className="on-ink readout pointer-events-none absolute top-3 right-3 z-[1000] flex h-9 items-center rounded-md px-3 pt-[3px] text-[15px] font-medium">
           {trainCount === 0 ? "No trains running now" : `${trainCount} ${trainCount === 1 ? "train" : "trains"} running, by the timetable`}
         </p>
       )}
@@ -436,7 +454,7 @@ export default function MetroMapInner({
           className={cn(MAP_BUTTON, "animate-pop absolute right-3 bottom-8 z-[1000]")}
           aria-label={trip ? "Reset map view to show the whole trip" : "Reset map view to show the whole metro"}
         >
-          <LocateFixed className="size-3.5" strokeWidth={1.75} aria-hidden />
+          <LocateFixed className="-mt-[3px] size-4" strokeWidth={2} aria-hidden />
           Reset view
         </button>
       )}

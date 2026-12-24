@@ -34,7 +34,7 @@ const PLACES: [NamePlace["growX"], NamePlace["growY"]][] = [
   [-1, -1],
   [-1, 1],
 ]
-const LETTER_WIDTH = 6.8 // on average, a little on the wide side
+const LETTER_WIDTH = 6.6 // on average, a little on the wide side
 const NAME_HEIGHT = 16
 const NAME_ROOM = 2 // around a name
 const DOT = 6 // half a station

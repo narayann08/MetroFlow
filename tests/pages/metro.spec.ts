@@ -345,10 +345,38 @@ test("before anything is chosen, the panel has all four lines at this hour", asy
   await page.goto("/")
   const lines = page.getByRole("main").getByRole("listitem")
   await expect(lines).toHaveCount(4)
-  await expect(lines.nth(0)).toContainText(new RegExp(`Blue Lineevery 10${NBSP}minThaltej Gam to Vastral Gam\\d+ trains`))
+  await expect(lines.nth(0)).toContainText(new RegExp(`Blue Lineevery 10${NBSP}min\\d+ trainsThaltej Gam to Vastral Gam`))
   await expect(lines.nth(1)).toContainText(`Red Lineevery 12${NBSP}min`)
   await expect(lines.nth(2)).toContainText(`Yellow Lineabout every 24${NBSP}min`)
   await expect(lines.nth(3)).toContainText(`A bus runs instead until 4:06${NBSP}pm`)
+})
+
+test("on the drawn lines, the trains are the ones on the map, and a stop or a train can be pressed", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/")
+  const lines = page.getByRole("main").getByRole("listitem")
+  await expect.poll(() => map(page).locator(".mf-train").count()).toBeGreaterThan(10)
+  await expect(lines.locator(".train")).toHaveCount(await map(page).locator(".mf-train").count())
+  await lines.nth(1).locator(".train").first().click()
+  await expect(page.getByRole("region", { name: "One train" })).toContainText("Red Line towards")
+  await page.getByRole("button", { name: "Back to all lines" }).click()
+  await lines.nth(1).locator("[data-name=Paldi]").click()
+  await expect(board(page, "Paldi")).toBeVisible()
+})
+
+test("the name board leads to the stations on both sides, and ends where a line ends", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?station=paldi")
+  const beside = (line: string) => page.getByRole("group", { name: `${line}, the next stations` }).getByRole("button")
+  await expect(beside("Red Line")).toHaveText(["Shreyas", "Gandhigram"])
+  await beside("Red Line").last().click()
+  await expect(board(page, "Gandhigram").getByRole("heading", { level: 2 })).toBeFocused()
+  await expect(page).toHaveURL(/station=gandhigram$/)
+  await beside("Red Line").last().click()
+  await expect(beside("Red Line")).toHaveText(["Gandhigram", "Usmanpura"]) // Old High Court, where both lines meet
+  await expect(beside("Blue Line")).toHaveCount(2)
+  await page.goto("/?station=apmc")
+  await expect(beside("Red Line")).toHaveCount(1)
 })
 
 test("a train opens with its time at every stop, and closes again", async ({ page }) => {
@@ -396,7 +424,7 @@ test("the map says how many trains run, and a click on one opens it", async ({ p
   await page.setViewportSize({ width: 1440, height: 860 })
   await prepare(page)
   await page.goto("/")
-  const trains = map(page).locator(".tf-train")
+  const trains = map(page).locator(".mf-train")
   await expect.poll(() => trains.count()).toBeGreaterThan(10)
   await expect(map(page)).toContainText(`${await trains.count()} trains running, by the timetable`)
   // between Koteshwar Road and Gandhinagar nothing stands beside a train
@@ -412,7 +440,7 @@ test("the trains move by the timetable, and none runs at night", async ({ page }
   await prepare(page)
   await page.clock.install({ time: new Date("2026-12-23T09:10:00Z") }) // a clock that runs, unlike the fixed one
   await page.goto("/")
-  const trains = map(page).locator(".tf-train")
+  const trains = map(page).locator(".mf-train")
   const places = () => trains.evaluateAll((all) => all.map((train) => train.getBoundingClientRect().x + train.getBoundingClientRect().y))
   await expect.poll(async () => (await places()).length).toBeGreaterThan(10)
   const before = await places()

@@ -46,7 +46,7 @@ function nearestStation(map: L.Map, point: L.Point, target: Element | null): Nea
     const distance = map.latLngToContainerPoint(coordinates).distanceTo(point)
     if (distance <= near.distance) near = { id, distance }
   }
-  const named = target?.closest(".tf-metro-stop b")?.closest<HTMLElement>(".tf-metro-stop")?.dataset.station
+  const named = target?.closest(".mf-metro-stop b")?.closest<HTMLElement>(".mf-metro-stop")?.dataset.station
   return named && near.distance > NAME_DISTANCE ? { id: named, distance: NAME_DISTANCE } : near
 }
 
@@ -75,7 +75,7 @@ export function meantBy(map: L.Map, trains: Map<string, TrainMarker>, event: Mou
   const { target, clientX, clientY } = whereMeant(map, event)
   if (event.type === "click" && event.detail === 0) {
     // a click by a screen reader is on the button itself, without a place
-    const id = target?.closest<HTMLElement>(".tf-metro-stop")?.dataset.station
+    const id = target?.closest<HTMLElement>(".mf-metro-stop")?.dataset.station
     return id ? { kind: "station", id } : null
   }
   const point = L.DomEvent.getMousePosition({ clientX, clientY } as MouseEvent, map.getContainer())

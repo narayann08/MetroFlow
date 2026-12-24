@@ -28,7 +28,7 @@ export function TrainLabel({
 
   useEffect(() => {
     const container = map.getContainer()
-    const label = L.tooltip({ className: "tf-tooltip tf-map-label", opacity: 1 })
+    const label = L.tooltip({ className: "mf-tooltip mf-map-label", opacity: 1 })
     let pointer: MouseEvent | null = null
     let text = ""
 

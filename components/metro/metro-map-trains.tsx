@@ -142,8 +142,8 @@ function placeTags(map: L.Map, trains: Map<string, TrainMarker>, coming: ComingT
   if (coming.length === 0) return
   const frame = L.bounds([4, 4], map.getSize().subtract([4, 4]))
   const boxesOf = (selector: string) => [...map.getContainer().querySelectorAll(selector)].map((element) => boxOnMap(map, element))
-  const taken = boxesOf('.tf-metro-stop [data-selected="true"], .tf-train[data-chosen="true"] span')
-  const names = boxesOf('.tf-metro-stop b[data-shown="true"]') // these may be covered when there is no other room
+  const taken = boxesOf('.mf-metro-stop [data-selected="true"], .mf-train[data-chosen="true"] span')
+  const names = boxesOf('.mf-metro-stop b[data-shown="true"]') // these may be covered when there is no other room
 
   for (const { trainId } of [...coming].sort((a, b) => a.time.localeCompare(b.time))) {
     const entry = trains.get(trainId)
@@ -240,7 +240,7 @@ export function MetroTrains({
         now.add(train.id)
         let entry = trains.get(train.id)
         if (!entry) {
-          const icon = L.divIcon({ className: "tf-train", iconSize: [0, 0], html: "<i></i><b></b><span><em></em><em></em></span>" })
+          const icon = L.divIcon({ className: "mf-train", iconSize: [0, 0], html: "<i></i><b></b><span><em></em><em></em></span>" })
           const marker = L.marker([train.lat, train.lon], { icon, pane: PANE, interactive: false, keyboard: false }).addTo(map)
           entry = { marker, train, turn: train.bearing }
           trains.set(train.id, entry)
