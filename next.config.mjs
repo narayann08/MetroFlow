@@ -1,0 +1,47 @@
+import { networkInterfaces } from "node:os"
+
+// This PC's own addresses, so `npm run dev` also works from a phone on the same Wi-Fi.
+const ownAddresses = Object.values(networkInterfaces())
+  .flat()
+  .filter((address) => address.family === "IPv4" && !address.internal)
+  .map((address) => address.address)
+
+const isDev = process.env.NODE_ENV === "development"
+
+// What a page may load and from where. Only the map's pictures come from another site.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  // Next.js starts each page with small inline scripts. The dev server also needs eval.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://tile.openstreetmap.org",
+  "font-src 'self'",
+  `connect-src 'self'${isDev ? " ws:" : ""}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ")
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  // OpenStreetMap asks to see which site its map tiles are shown on, so not "no-referrer"
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // geolocation: only for our own page, for "Nearest station". The browser still asks first.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+]
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  allowedDevOrigins: ownAddresses,
+  poweredByHeader: false,
+  // Keeps Next.js from writing extra files of its own into the project
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }]
+  },
+}
+export default nextConfig
