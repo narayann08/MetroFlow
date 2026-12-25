@@ -107,7 +107,7 @@ test("after the last train it is the first one of the next day", () => {
   expect(trip("vadaj", "apmc", WEDNESDAY, "23:12")).toMatchObject({ next: ["23:13"], isNextDay: false })
   const over = trip("vadaj", "apmc", WEDNESDAY, "23:14")
   expect(over).toMatchObject({ isNextDay: true, last: null })
-  expect(over.next[0]).toBe("06:28")
+  expect(over.next[0]).toBe("06:29") // GMRC's first one, 6:16 from Koteshwar Road
 })
 
 test("after 10 pm the Red Line runs every 20 minutes, not every 12 as in the copied timetable", () => {

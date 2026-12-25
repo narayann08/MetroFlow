@@ -84,7 +84,7 @@ test("at GNLU the few trains to GIFT City stand on their own, hours apart", () =
 test("after its last train a row has the next day's first one, and the other rows go on", () => {
   const rows = board("old_high_court", "23:22")
   expect(rowOf(rows, "blue", "Vastral Gam")).toMatchObject({ next: ["06:35"], every: null, isNextDay: true, last: null, isAbout: true })
-  expect(rowOf(rows, "red", "APMC")).toMatchObject({ next: ["06:36"], isNextDay: true, last: null })
+  expect(rowOf(rows, "red", "APMC")).toMatchObject({ next: ["06:37"], isNextDay: true, last: null })
   expect(rowOf(rows, "red", "Koteshwar Road")).toMatchObject({ next: ["23:24"], isNextDay: false, last: "23:24" })
   expect(rowOf(rows, "blue", "Thaltej Gam")).toMatchObject({ next: ["23:31"], every: null, last: "23:31" }) // no train comes after it
 })

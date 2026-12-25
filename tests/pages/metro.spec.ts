@@ -180,7 +180,7 @@ test("after the last train has left, a line says so instead of how often trains 
   await page.goto("/")
   const lines = page.getByRole("main").getByRole("listitem")
   await expect(lines.nth(1)).toContainText("last trains on their way")
-  await expect(lines.nth(1)).toContainText(`First train tomorrow, 6:15${NBSP}am`)
+  await expect(lines.nth(1)).toContainText(`First train tomorrow, 6:16${NBSP}am`)
   await expect(lines.nth(2)).toContainText("no trains now")
   await expect(page.getByRole("main")).not.toContainText(/every \d/)
 })

@@ -39,7 +39,7 @@ export interface LineFrequency {
 export function lineEvery(line: LineId, dayType: string, minutes: number): LineFrequency | null {
   const at = (hour: number, minute: number) => hour * 60 + minute
   if (line === "blue" || line === "red") {
-    if (minutes < at(6, line === "blue" ? 20 : 15) || minutes > at(23, 45)) return null
+    if (minutes < at(6, line === "blue" ? 20 : 16) || minutes > at(23, 45)) return null
     return { every: line === "blue" ? blueLineEvery(dayType, minutes) : minutes < at(22, 0) ? "12" : "20", isAverage: false }
   }
   if (line === "green") {

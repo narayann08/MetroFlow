@@ -154,8 +154,7 @@ test.each([
     .sort()
   const gaps = starts.slice(1).map((time, index) => ({ time, gap: toMinutes(time) - toMinutes(starts[index]) }))
 
-  expect(Math.abs(toMinutes(starts[0]) - toMinutes(first))).toBeLessThanOrEqual(1) // ours is 06:15 from Koteshwar Road
-  expect(starts.at(-1)).toBe(last)
+  expect([starts[0], starts.at(-1)]).toEqual([first, last])
   for (const { time, gap } of gaps) {
     // by day some are moved a little, to keep apart from the printed trains
     expect(gap, time).toBeGreaterThanOrEqual(time > "22:10" ? 20 : 8)
@@ -184,6 +183,20 @@ test.each([
     })
     expect([...new Set(rushGaps)].sort((a, b) => a - b)).toEqual(rush)
   }
+})
+
+// The chart: 45, 35, 43 and 6 minutes. In GMRC's own tables a few trains need a minute more.
+test.each([
+  ["thaltej_gam", "vastral_gam", [45]],
+  ["vastral_gam", "thaltej_gam", [45]],
+  ["apmc", "koteshwar_road", [35, 36]],
+  ["koteshwar_road", "mahatma_mandir", [43]],
+  ["gnlu", "gift_city", [6, 7]],
+])("from %s to %s a train needs as long as GMRC says", (from, to, minutes) => {
+  const needed = trainSchedules
+    .filter(({ stations }) => stations.includes(from) && stations.indexOf(from) < stations.indexOf(to))
+    .map(({ stations, stationTimes }) => stationTimes[stations.indexOf(to)] - stationTimes[stations.indexOf(from)])
+  expect([...new Set(needed)].sort()).toEqual(minutes)
 })
 
 // Every train between APMC, Gandhinagar and GIFT City passes Koteshwar Road.
