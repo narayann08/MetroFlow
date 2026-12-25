@@ -56,7 +56,8 @@ export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, 
               data-back={!isForward}
               data-pressable={!!onTrain}
               onClick={onTrain && (() => onTrain(id))}
-              style={{ "--c": colors[Math.min(Math.floor(place * last), last - 1)] } as React.CSSProperties}
+              // --place: alone on its strip, it stays between the first and the last stop
+              style={{ "--c": colors[Math.min(Math.floor(place * last), last - 1)], "--place": place } as React.CSSProperties}
             />
           </span>
         ))}

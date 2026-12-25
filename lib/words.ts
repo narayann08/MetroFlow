@@ -50,6 +50,8 @@ export function textIn(language: Language) {
       return words.metres(Math.max(50, Math.round(metres / 50) * 50))
     },
     capital,
+    /** Words of the list as a sentence of their own. */
+    sentence: (said: string) => `${capital(said)}${language === "hi" ? "।" : "."}`,
   }
 }
 

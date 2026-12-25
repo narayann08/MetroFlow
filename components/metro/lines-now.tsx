@@ -25,9 +25,12 @@ function firstTrain(line: LineId, date: string, time: string): { time: string; i
   return times.length > 0 ? { time: times[0], isTomorrow: today.length === 0 } : null
 }
 
+/** The hours of GMRC's bus to GIFT City. The last train of the morning is still on its way when they begin. */
+const isBusTime = (line: LineId, time: string) => line === "purple" && time >= "10:18" && time < "16:06"
+
 /** What stands under the name of a line that has no trains at this hour. */
 function whyNone(line: LineId, date: string, time: string, text: Text): string {
-  if (line === "purple" && time >= "10:18" && time < "16:06") return text.busInstead(clock("16:06"))
+  if (isBusTime(line, time)) return text.busInstead(clock("16:06"))
   const first = firstTrain(line, date, time)
   if (!first) return ""
   const said = text.said(first.time, line === "blue")
@@ -36,7 +39,7 @@ function whyNone(line: LineId, date: string, time: string, text: Text): string {
 
 function figuresOf(line: LineNow, date: string, time: string, text: Text): Omit<LineFigures, "trains"> {
   // GMRC's frequency counts until the last train has arrived, but nobody can wait for another one by then
-  const isOver = firstTrain(line.line, date, time)?.isTomorrow ?? false
+  const isOver = isBusTime(line.line, time) || (firstTrain(line.line, date, time)?.isTomorrow ?? false)
   const isRunning = line.trains > 0 || (line.every !== null && !isOver)
   return {
     often: !isRunning ? text.noTrainsNow : isOver || !line.every ? text.lastOnWay(line.trains) : text.every(line.every.every, line.every.isAverage),

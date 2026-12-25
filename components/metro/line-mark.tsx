@@ -13,7 +13,7 @@ export function LineMark({ line, className }: { line: LineId; className?: string
   const text = useText()
   const { color, on } = LINES[line]
   return (
-    <span className={cn("inline-block rounded-sm px-1.5 pt-0.5 leading-[22px] font-semibold whitespace-nowrap", className)} style={{ backgroundColor: color, color: on }}>
+    <span className={cn("inline-block rounded-sm px-1.5 pt-0.5 leading-[22px] font-semibold whitespace-nowrap [&:lang(hi)]:pt-[3px] [&:lang(hi)]:leading-[21px]", className)} style={{ backgroundColor: color, color: on }}>
       {text.lines[line]}
     </span>
   )

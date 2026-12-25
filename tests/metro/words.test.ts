@@ -43,6 +43,11 @@ test("how late a measured train is", () => {
   }
 })
 
+test("a whole hour has no minutes beside it", () => {
+  expect([45, 60, 75].map(en.minutes)).toEqual(["45\u00a0min", "1\u00a0h", "1\u00a0h 15\u00a0min"])
+  for (const text of all) expect(text.minutes(120), text.language).not.toMatch(/0/)
+})
+
 test("Blue Line times say about in every language", () => {
   expect(en.said("14:42", true)).toBe("about\u00a02:42\u00a0pm")
   expect(en.said("14:42", false)).toBe("2:42\u00a0pm")
@@ -65,4 +70,14 @@ test("stations and the ends of trains have their names in each language", () => 
 
 test("distances are rounded, and never nothing", () => {
   expect([3, 518, 1026, 1840, 12_400].map(en.distance)).toEqual(["about 50\u00a0m", "about 500\u00a0m", "about 1\u00a0km", "about 1.8\u00a0km", "about 12\u00a0km"])
+})
+
+test("a holiday says which day it is on, and a sentence starts and ends like one", () => {
+  for (const text of all) {
+    const days = (["today", "tomorrow", "other"] as const).map((day) => text.holiday("AAA", day))
+    expect(new Set(days).size, text.language).toBe(3)
+    for (const day of days) expect(day).toContain("AAA")
+  }
+  expect(en.sentence("about 5 min")).toBe("About 5 min.")
+  expect(hi.sentence(hi.metroNow)).toMatch(/।$/)
 })

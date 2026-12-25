@@ -18,7 +18,7 @@ const COUNTDOWN_MINUTES = 60
 /** "in 3 min". Null when the train is an hour or more away, or has gone. */
 export function countdown(time: string, now: string, isAbout: boolean, text: Text): string | null {
   const minutes = minutesUntil(time, now)
-  if (minutes === 0) return text.now
+  if (minutes === 0) return text.now(isAbout)
   return minutes > 0 && minutes < COUNTDOWN_MINUTES ? text.inMinutes(minutes, isAbout) : null
 }
 
@@ -52,9 +52,9 @@ export function Caution({ children }: { children: ReactNode }) {
 }
 
 /** GMRC doesn't say in advance how trains run on a public holiday. */
-export function HolidayNote({ holiday, isToday }: { holiday: HolidayName; isToday: boolean }) {
+export function HolidayNote({ holiday, day }: { holiday: HolidayName; day: "today" | "tomorrow" | "other" }) {
   const text = useText()
-  return <Caution>{text.holiday(holiday[text.language], isToday)}</Caution>
+  return <Caution>{text.holiday(holiday[text.language], day)}</Caution>
 }
 
 /** From GMRC's chart of December 2026 (lib/metro-frequency.ts). */
