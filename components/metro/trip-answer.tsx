@@ -42,9 +42,8 @@ export function headline(trip: MetroTrip, now: string | null, text: Text, isAske
 
 /**
  * Planned times leave 3 minutes to change from the Blue Line, whose own times are estimates: the
- * train before it leaves more. Only
- * 8 trains a day go on to PDEU and GIFT City, so the next one can be hours later. After the last
- * train to the rest of Gandhinagar there is none at all.
+ * train before it leaves more. Only 8 trains a day go on to PDEU and GIFT City, so the next one can
+ * be hours later. After the last train to the rest of Gandhinagar there is none at all.
  */
 function LeaveEarlier({ trip, from, to, date, now }: { trip: MetroTrip; from: Station; to: Station; date: string; now: string }) {
   const text = useText()

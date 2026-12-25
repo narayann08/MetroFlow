@@ -1,7 +1,7 @@
 /**
  * site.ts: the name and the words that describe the site. Change the name here and it changes
- * everywhere, but for lib/words, the README, package.json, the pictures with their texts and the names under which a
- * device keeps things (hooks/use-saved.ts).
+ * everywhere, but for lib/words, the README, package.json, the pictures with their texts and the
+ * names under which a device keeps things (hooks/use-saved.ts).
  */
 
 export const SITE_NAME = "MetroFlow"
