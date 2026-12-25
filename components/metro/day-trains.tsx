@@ -8,7 +8,7 @@ import { ChevronDown } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Segmented } from "@/components/ui/segmented"
 import { useText } from "@/hooks/use-text"
-import { clock, clockInHour } from "@/lib/format"
+import { clockInHour, wholeHour } from "@/lib/format"
 import { DAY_KINDS, dayKindOf } from "@/lib/guide"
 import { LINES, type LineId } from "@/lib/metro-lines"
 import { dayTimetable } from "@/lib/metro-timetable"
@@ -20,7 +20,7 @@ function EndMark({ end }: { end: string }) {
   const text = useText()
   const { color, on } = LINES[stations[end].lines[0]]
   return (
-    <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-sm px-0.5 pt-0.5 text-[13px] leading-none font-bold" style={{ backgroundColor: color, color: on }} aria-hidden>
+    <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-sm px-0.5 pt-0.5 text-xs leading-none font-bold" style={{ backgroundColor: color, color: on }} aria-hidden>
       {[...text.name(stations[end])][0]}
     </span>
   )
@@ -55,7 +55,7 @@ export function DayTrains({ line, stationId, nextStop, day, now }: DayTrainsProp
     <div className="animate-fade relative space-y-3 pb-5">
       <div ref={start} className="pointer-events-none absolute inset-x-0 top-0 h-[240px] scroll-mb-[var(--menu)] beside:scroll-mb-4" aria-hidden />
       {line === "blue" && <Segmented options={DAY_KINDS.map((value) => ({ value, label: text.dayKinds[value] }))} value={kind} onChange={setKind} label={text.day} />}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm leading-5 empty:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm empty:hidden">
         {line !== "blue" && <p className="text-soft">{text.everyDay}</p>}
         {hasGone && (
           <button
@@ -65,14 +65,14 @@ export function DayTrains({ line, stationId, nextStop, day, now }: DayTrainsProp
             onClick={() => setShowsGone(!showsGone)}
           >
             {text.goneTrains(showsGone)}
-            <ChevronDown className={cn("size-4 text-muted-foreground", showsGone && "rotate-180")} strokeWidth={2} aria-hidden />
+            <ChevronDown aria-hidden />
           </button>
         )}
       </div>
       {further.length > 0 && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[15px] leading-6">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-base">
           {further.map((end) => (
-            <span key={end} className="inline-flex items-center gap-1.5">
+            <span key={end} className="inline-flex items-center gap-2">
               <EndMark end={end} />
               {text.to(text.name(stations[end]))}
             </span>
@@ -83,15 +83,15 @@ export function DayTrains({ line, stationId, nextStop, day, now }: DayTrainsProp
       <ol className="readout divide-y divide-border border-t border-border" aria-label={text.allTrains}>
         {shown.map(({ hour, trains, every }) => (
           <li key={hour} className="flex gap-2 py-2">
-            <span className="w-[52px] shrink-0 text-[15px] leading-6 font-semibold">{clock(hour)}</span>
+            <span className="w-[52px] shrink-0 text-base font-semibold">{wholeHour(hour)}</span>
             <div className="min-w-0 flex-1">
               {every.length > 0 && (
-                <p className="flex justify-between gap-3 text-sm leading-6 text-soft">
+                <p className="flex justify-between gap-3 text-right text-sm leading-6 text-soft">
                   <span>{text.about}</span>
                   <span>{every.map((minutes, index) => (index === 0 ? text.every(minutes) : text.then(text.every(minutes), false))).join(", ")}</span>
                 </p>
               )}
-              <ul className={cn("grid text-[16px]", further.length > 0 ? "grid-cols-[repeat(auto-fill,minmax(66px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(52px,1fr))]")}>
+              <ul className={cn("grid text-base", further.length > 0 ? "grid-cols-[repeat(auto-fill,minmax(66px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(52px,1fr))]")}>
                 {trains.map(({ time, end }) => (
                   <li key={time} className={cn("flex items-center gap-1 leading-6", nowHour !== null && now !== null && time < now ? "text-muted-foreground" : "font-medium")}>
                     {clockInHour(time)}

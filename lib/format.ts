@@ -2,26 +2,25 @@
  * format.ts: how times and fares are written on screen.
  */
 
-/** Keeps a number and its unit on one line: "8 pm", "12 min", "250 m". */
+/** Keeps a number and its unit on one line: "8:15 pm", "12 min", "250 m". */
 export const NBSP = "\u00a0"
-
-/**
- * "18:30" -> "6:30 pm", "18:00" -> "6 pm", "00:00" -> "12 am".
- * Every time on screen goes through here, so the site reads times the way people say them.
- * The space before am/pm is a non-breaking one, so a line never ends with "8" and starts "pm".
- */
-export function clock(hhmm: string): string {
-  const [hours, minutes] = hhmm.split(":").map(Number)
-  const suffix = hours < 12 ? "am" : "pm"
-  const hour12 = hours % 12 === 0 ? 12 : hours % 12
-  return minutes === 0 ? `${hour12}${NBSP}${suffix}` : `${hour12}:${String(minutes).padStart(2, "0")}${NBSP}${suffix}`
-}
 
 /** "18:05" -> "6:05", in a list that stands beside "6 pm" already. */
 export function clockInHour(hhmm: string): string {
   const [hours, minutes] = hhmm.split(":")
   return `${Number(hours) % 12 || 12}:${minutes}`
 }
+
+/**
+ * "18:30" -> "6:30 pm", "18:00" -> "6:00 pm", "00:00" -> "12:00 am".
+ * Every time on screen goes through here. It always has its minutes, so that times in a list stand
+ * under each other. The space before am/pm is a non-breaking one, so a line never ends with "8:00"
+ * and starts with "pm".
+ */
+export const clock = (hhmm: string) => `${clockInHour(hhmm)}${NBSP}${Number(hhmm.slice(0, 2)) < 12 ? "am" : "pm"}`
+
+/** "18:00" -> "6 pm": an hour of the day, not the minute a train leaves. */
+export const wholeHour = (hhmm: string) => clock(hhmm).replace(":00", "")
 
 /** "every 10 min" -> "Every 10 min", at the start of a line. Gujarati and Hindi have no capitals. */
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

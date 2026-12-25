@@ -3,10 +3,11 @@
  */
 
 import { expect, test } from "vitest"
-import { addMinutes, clock, escapeHtml, minutesUntil, rupees } from "../../lib/format"
+import { addMinutes, clock, clockInHour, escapeHtml, minutesUntil, rupees, wholeHour } from "../../lib/format"
 
-test("times are said the 12-hour way", () => {
-  expect([clock("00:00"), clock("06:05"), clock("12:00"), clock("18:30")]).toEqual(["12\u00a0am", "6:05\u00a0am", "12\u00a0pm", "6:30\u00a0pm"])
+test("times are said the 12-hour way, always with their minutes", () => {
+  expect([clock("00:00"), clock("06:05"), clock("12:00"), clock("18:30")]).toEqual(["12:00\u00a0am", "6:05\u00a0am", "12:00\u00a0pm", "6:30\u00a0pm"])
+  expect([wholeHour("00:00"), wholeHour("18:00"), clockInHour("18:05")]).toEqual(["12\u00a0am", "6\u00a0pm", "6:05"]) // in a timetable by the hour
   expect(minutesUntil("15:05", "14:40")).toBe(25)
 })
 
