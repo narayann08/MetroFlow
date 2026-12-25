@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://metroflow.darbar.me"><b>Open the website: metroflow.darbar.me</b></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/narayann08/MetroFlow/actions/workflows/ci.yml"><img src="https://github.com/narayann08/MetroFlow/actions/workflows/ci.yml/badge.svg?branch=main" alt="Status of the tests"></a>
 </p>
 
