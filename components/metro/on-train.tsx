@@ -8,6 +8,7 @@ import { useMemo } from "react"
 import { type Position, useMyPosition } from "@/hooks/use-my-position"
 import type { RideStatus } from "@/hooks/use-ride"
 import { useText } from "@/hooks/use-text"
+import { timeIst } from "@/lib/dates"
 import { clock } from "@/lib/format"
 import type { Late, TrainHere } from "@/lib/metro-measure"
 import { cn } from "@/lib/utils"
@@ -17,7 +18,8 @@ export const minutesLate = (late: Late) => Math.round(late.seconds / 60)
 interface FindMyTrainProps {
   /** From lib/metro-measure.ts, which comes with the timetable: null until then. */
   trainsHere: ((here: Position, moment: Date) => TrainHere[]) | null
-  onTrain: (trainId: string) => void
+  /** The train they are on, and how late it was when the phone looked. */
+  onTrain: (late: Late) => void
 }
 
 /** On the start page: the trains that can be where the phone is now. */
@@ -25,7 +27,9 @@ export function FindMyTrain({ trainsHere, onTrain }: FindMyTrainProps) {
   const text = useText()
   const { isAsking, answer, find } = useMyPosition((here) => ({ here, moment: new Date() }), { isExact: true })
   const found = answer?.kind === "found" ? answer.found : null
-  const trains = useMemo(() => (found && trainsHere ? trainsHere(found.here, found.moment) : []), [found, trainsHere])
+  // a rough position beside a track would name trains by chance
+  const isRough = answer?.kind === "found" && answer.isRough
+  const trains = useMemo(() => (found && !isRough && trainsHere ? trainsHere(found.here, found.moment) : []), [found, isRough, trainsHere])
   return (
     <div className="space-y-3">
       <button type="button" className="btn btn-secondary btn-tall w-full" aria-label={isAsking ? text.findingYou : text.onTrain} onClick={find}>
@@ -35,13 +39,13 @@ export function FindMyTrain({ trainsHere, onTrain }: FindMyTrainProps) {
       <p role="status" className="text-base text-soft empty:hidden">
         {answer?.kind === "problem" && (answer.problem === "failed" ? text.weakPosition : text.noPosition[answer.problem])}
         {found && !trainsHere && text.loadingTimes}
-        {answer?.kind === "found" && trainsHere && (trains.length > 0 ? text.whichTrain : answer.isRough ? text.weakPosition : text.noTrainHere)}
+        {found && trainsHere && (isRough ? text.weakPosition : trains.length > 0 ? text.whichTrain : text.noTrainHere)}
       </p>
       {trains.length > 0 && (
         <ul className="animate-fade border-t border-border">
           {trains.map((train) => (
             <li key={train.id} className="border-b border-border">
-              <button type="button" className="row group" onClick={() => onTrain(train.id)}>
+              <button type="button" className="row group" onClick={() => onTrain({ trainId: train.id, seconds: train.seconds, seen: timeIst(found!.moment), isOwn: true })}>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold group-hover:text-accent">{text.ride(text.lines[train.line], text.ends(train.towards))}</span>
                   <span className="readout block text-sm text-soft">{text.late(Math.round(train.seconds / 60))}</span>

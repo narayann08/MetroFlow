@@ -8,7 +8,7 @@
 
 // relative paths, not "@/": the metro tests run without that shortcut
 import type { LineId } from "./metro-lines"
-import { trainRun } from "./metro-run"
+import { trainRun, waitingRun } from "./metro-run"
 import { besideTrack } from "./metro-trains"
 import { INTERCHANGE_STATIONS, INTERCHANGE_STOP, NORMAL_STOP } from "./metro/segmentTimings"
 import { getDayType } from "./metro/routePlanner"
@@ -20,6 +20,8 @@ import { todayIst } from "./dates"
 const NEAR_KM = 0.2
 /** Two pieces of track are as good as equally near: at a station the phone is beside both. */
 const SAME_KM = 0.03
+/** This close to the first or the last stop, as a share of the way to the next one, the phone is at that stop. */
+const AT_END = 0.05
 /** In minutes. A train that seems to be further off than this is another train. */
 const MOST_EARLY = 5
 const MOST_LATE = 20
@@ -40,9 +42,13 @@ export interface Late {
   isOwn: boolean
 }
 
+/** Trains belong to the day on which they left, and the last ones can be late until after midnight. */
+const HOURS_AFTER = 1
+const dayOfTrains = (moment: Date) => todayIst(new Date(moment.getTime() - HOURS_AFTER * 3_600_000))
+
 function minuteOfDay(moment: Date): number {
   const { hours, minutes, seconds } = getISTTimeComponents(moment)
-  return hours * 60 + minutes + seconds / 60
+  return (hours < HOURS_AFTER ? hours + 24 : hours) * 60 + minutes + seconds / 60
 }
 
 const startOf = (train: TrainSchedule) => Number(train.startTime.slice(0, 2)) * 60 + Number(train.startTime.slice(3))
@@ -55,7 +61,10 @@ function lateIn(train: TrainSchedule, here: Place, moment: Date): number | null 
     const { offKm, share } = besideTrack(from, to, [here.lat, here.lon])
     const leaves = startOf(train) + train.stationTimes[index] + (index === 0 ? 0 : stopMinutes(from))
     const arrives = startOf(train) + train.stationTimes[index + 1]
-    return { offKm, late: now - (leaves + (arrives - leaves) * share) }
+    // before it leaves its first station a train isn't early, it waits
+    if (index === 0 && share < AT_END) return { offKm, late: Math.max(now - leaves, 0) }
+    const isThere = index === train.stations.length - 2 && share > 1 - AT_END
+    return { offKm, late: now - (isThere ? arrives : leaves + (arrives - leaves) * share) }
   })
   const nearest = Math.min(...pieces.map(({ offKm }) => offKm))
   if (nearest > NEAR_KM) return null
@@ -94,7 +103,7 @@ export interface TrainHere {
 
 /** The trains in which this phone can be: the likeliest one to each end of the line, those closest to the timetable first. */
 export function trainsHere(here: Place, moment: Date): TrainHere[] {
-  const dayType = getDayType(new Date(`${todayIst(moment)}T12:00:00Z`))
+  const dayType = getDayType(new Date(`${dayOfTrains(moment)}T12:00:00Z`))
   const perEnd = new Map<string, TrainHere>()
   for (const train of trainSchedules) {
     if (train.dayType && train.dayType !== dayType) continue
@@ -102,7 +111,7 @@ export function trainsHere(here: Place, moment: Date): TrainHere[] {
     const end = train.stations[train.stations.length - 1]
     const best = perEnd.get(end)
     if (seconds === null || (best && Math.abs(best.seconds) <= Math.abs(seconds))) continue
-    const run = trainRun(train.id, moment, seconds)
+    const run = trainRun(train.id, moment, seconds) ?? waitingRun(train.id, moment)
     if (run) perEnd.set(end, { id: train.id, line: run.train.line, towards: run.stops[run.stops.length - 1].station.name, seconds })
   }
   return [...perEnd.values()].sort((a, b) => Math.abs(a.seconds) - Math.abs(b.seconds))

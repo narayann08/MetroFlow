@@ -19,8 +19,8 @@ import { clock } from "@/lib/format"
 import { LINES } from "@/lib/metro-lines"
 import type { Late } from "@/lib/metro-measure"
 import { metroPath } from "@/lib/metro-link"
-import { linesNow } from "@/lib/metro-now"
-import { placeInRun, trainRun, type TrainRun } from "@/lib/metro-run"
+import { placeInRun, trainRun, type TrainRun, waitingRun } from "@/lib/metro-run"
+import { everyOfTrain } from "@/lib/metro-trip"
 import { cn } from "@/lib/utils"
 
 const CHECK_MS = 1000 // the same as the slide of a train in globals.css
@@ -37,7 +37,7 @@ interface Seen {
 /** Once a train has reached its end it is off the timetable, but its stops stay on screen. */
 function look(trainId: string, late: number, before: Seen | null): Seen {
   const moment = new Date()
-  const run = trainRun(trainId, moment, late)
+  const run = trainRun(trainId, moment, late) ?? waitingRun(trainId, moment)
   const isAtEnd = run !== null && run.train.isStopped && run.at === run.stops.length - 1
   return { run: run ?? before?.run ?? null, isOver: run === null || isAtEnd, moment }
 }
@@ -150,17 +150,17 @@ interface TrainPanelProps {
 
 export function TrainPanel({ trainId, late, onLate, isRiding, backLabel, onBack, onStation }: TrainPanelProps) {
   const text = useText()
-  const ride = useRide(trainId, isRiding, onLate)
   const seconds = late?.seconds ?? 0
   const [{ run, isOver, moment }, setSeen] = useState(() => look(trainId, seconds, null))
   useEffect(() => {
     const timer = setInterval(() => setSeen((before) => look(trainId, seconds, before)), CHECK_MS)
     return () => clearInterval(timer)
   }, [trainId, seconds])
+  const ride = useRide(trainId, isRiding, isOver, onLate)
 
   const isBlue = run?.train.line === "blue"
   const now = timeIst(moment)
-  const every = isBlue && !isOver ? linesNow(moment, todayIst(moment), now).find(({ line }) => line === "blue")?.every?.every : null
+  const every = isOver ? null : everyOfTrain(trainId)
   const end = run && text.name(run.stops[run.stops.length - 1].station)
   const title = run && end ? text.ride(text.lines[run.train.line], end) : text.capital(text.thisTrain)
   return (
@@ -187,6 +187,7 @@ export function TrainPanel({ trainId, late, onLate, isRiding, backLabel, onBack,
           <Ride status={ride.status} late={late} isBlue={isBlue} onStart={ride.start} onStop={ride.stop} />
         </div>
       )}
+      {isOver && isBlue && <p className="mt-4 text-base text-soft">{text.approximate}</p>}
       {run && (
         <div className="mt-4">
           <Stops run={run} isOver={isOver} onStation={onStation} />

@@ -5,7 +5,7 @@
 
 import { expect, test } from "vitest"
 import { goesOtherWay, secondsLate, trainsHere } from "../../lib/metro-measure"
-import { trainRun } from "../../lib/metro-run"
+import { trainRun, waitingRun } from "../../lib/metro-run"
 import { trainsAt } from "../../lib/metro-trains"
 import { stations } from "../../lib/metro/metroData"
 
@@ -47,6 +47,18 @@ test("away from the track, or where this train can't be, nothing is measured", (
   expect(secondsLate(train.id, { lat: 23.05, lon: 72.45 }, at("18:10:00"))).toBeNull() // Bopal, far from the line
   expect(secondsLate(train.id, { lat: train.lat, lon: train.lon }, at("19:10:00"))).toBeNull() // an hour ago
   expect(secondsLate("no such train", { lat: train.lat, lon: train.lon }, at("18:10:00"))).toBeNull()
+})
+
+test("at the first station the train that waits there is found, not only the one that has just come in", () => {
+  const waiting = "RED-SB-022_Mon-Fri" // leaves Koteshwar Road at 14:39
+  const [lat, lon] = stations.koteshwar_road.coordinates
+  for (const time of ["14:34:10", "14:36:00", "14:38:50", "14:39:10"]) {
+    expect(trainsHere({ lat, lon }, at(time)).map(({ id }) => id), time).toContain(waiting)
+  }
+  expect(waitingRun(waiting, at("14:36:00"))).toMatchObject({ at: 0, train: { isStopped: true } })
+  expect(waitingRun(waiting, at("14:33:00"))).toBeNull() // too early, it may not be there yet
+  expect(waitingRun(waiting, at("14:39:00"))).toBeNull() // from here on it is on the map
+  expect(waitingRun("no such train", at("14:36:00"))).toBeNull()
 })
 
 test("a phone that rides the other way is noticed within minutes, one in a late or a standing train is not", () => {
