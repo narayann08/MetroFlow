@@ -19,6 +19,9 @@ export const TRAIN: Record<Size, { length: number; width: number; side: number }
   close: { length: 48, width: 20, side: 12 },
 }
 
+/** How far a train reaches out from the middle of its track: the names keep out of there. */
+export const trainRoom = (size: Size) => TRAIN[size].side + TRAIN[size].width / 2 + 1
+
 export const sizeStyle = (size: Size) =>
   ({
     "--train": `${TRAIN[size].length}px`,

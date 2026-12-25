@@ -20,7 +20,7 @@ import { TrainLabel } from "@/components/metro/metro-map-label"
 import type { ComingTrain, MetroMapProps } from "@/components/metro/metro-map"
 import { placeNames, type Named, type NamePlace } from "@/components/metro/metro-map-names"
 import { meantBy, watchFinger } from "@/components/metro/metro-map-pointer"
-import { sizeAt, sizeStyle, type Size } from "@/components/metro/metro-map-sizes"
+import { sizeAt, sizeStyle, trainRoom, type Size } from "@/components/metro/metro-map-sizes"
 import { FollowTrain, MetroTrains, type TrainMarker, type TripPart } from "@/components/metro/metro-map-trains"
 import { WheelZoomAfterClick } from "@/components/metro/wheel-zoom-after-click"
 import { useText } from "@/hooks/use-text"
@@ -43,17 +43,30 @@ const NAMES_ZOOM = 12.25 // one press of + from the whole network: every name th
 /** Room around the network for the names at its edges, and for the buttons and the map's credit at the bottom. */
 const SIDE_ROOM = 48
 const networkFrame = (): L.FitBoundsOptions => ({
-  // on a phone the number of trains lies across the top
-  paddingTopLeft: [SIDE_ROOM, window.matchMedia("(min-width: 640px)").matches ? 28 : 52],
+  // on a phone, also one held sideways, the number of trains lies across the top
+  paddingTopLeft: [SIDE_ROOM, window.matchMedia("(min-width: 1024px)").matches ? 28 : 52],
   paddingBottomRight: [SIDE_ROOM, 44],
 })
-const TRIP_FRAME: L.FitBoundsOptions = { paddingTopLeft: [SIDE_ROOM, 60], paddingBottomRight: [SIDE_ROOM, 60], maxZoom: 15 }
+const BUTTONS_ROOM = 72 // the + and - at the left: a trip starts beside them, not under them
+const TRIP_FRAME: L.FitBoundsOptions = { paddingTopLeft: [BUTTONS_ROOM, 60], paddingBottomRight: [SIDE_ROOM, 60], maxZoom: 15 }
 const PLACE_FRAME: L.FitBoundsOptions = { padding: [72, 72], maxZoom: 14.5 }
 const EDGE_ROOM: L.PointExpression = [56, 56] // a chosen station closer to the edge than this is moved in
 const MAX_ZOOM = 16 // closer up, our lines lie beside the track on the map
 
-/** What the names keep clear of when the whole network is shown. */
-const NETWORK_NAMES = { paths: TRACKS.map(({ path }) => path), within: NETWORK, edgeRoom: SIDE_ROOM }
+const ALL_PATHS = TRACKS.map(({ path }) => path)
+const PATH_ENDS = ALL_PATHS.flatMap((path) => [path[0], path[path.length - 1]])
+
+const TOP_ROOM = 8 // above the highest station, up to the number of trains
+const COUNT_ROOM = 48 // and that lies in this much of the map
+const EDGE = 16 // a name ends this far from the side of the map
+/** Where the names may go: to the edges of the map when it shows the network or a trip, which may be much smaller than the map. */
+function roomFor(map: L.Map, zoom: number, shown: L.LatLngBounds, left: number): L.Bounds {
+  const [from, to] = [map.project(shown.getNorthWest(), zoom), map.project(shown.getSouthEast(), zoom)]
+  const spare = map.getSize().subtract(to.subtract(from)).divideBy(2)
+  const beside = spare.x - EDGE
+  return L.bounds(from.subtract([Math.max(left, beside), Math.max(TOP_ROOM, spare.y - COUNT_ROOM)]), to.add([Math.max(SIDE_ROOM, beside), SIDE_ROOM]))
+}
+
 /** Pixels from the middle of a station to its name. */
 const nameGap = ({ id }: Named, size: Size) => (size === "tiny" ? 7 : size === "far" ? 9 : 12) + (stationsById[id]?.isInterchange ? 3 : 0)
 
@@ -210,8 +223,10 @@ function Stations({
       gap: (station) => nameGap(station, size) + (station.id === selectedId || spots.includes(station) ? 5 : 0),
       padding: ({ id }) => (id === selectedId ? 7 : 0),
       around: [...STATIONS, ...spots],
-      ...NETWORK_NAMES,
-      ...(trip && { paths: trip.parts.map(({ track }) => track), within: trip.bounds }), // a faded line may lie under a name
+      paths: trip ? trip.parts.map(({ track }) => track) : ALL_PATHS, // on a trip, a faded line may lie under a name
+      ends: PATH_ENDS,
+      trainRoom: trainRoom(size),
+      frame: trip ? roomFor(map, zoom, trip.bounds, BUTTONS_ROOM - SIDE_ROOM) : roomFor(map, zoom, NETWORK, SIDE_ROOM),
     })
   }, [map, zoom, size, trip, spots, selectedId, text])
 
@@ -377,7 +392,7 @@ function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
 }
 
 const MAP_BUTTON =
-  "inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 pt-[3px] text-[15px] font-semibold transition-colors hover:bg-muted"
+  "inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-md border border-border-strong bg-card px-3 pt-[3px] text-base font-semibold transition-colors hover:bg-muted"
 
 /**
  * The colours of the streets. The pictures from OpenStreetMap come in many colours, some close to
@@ -472,7 +487,7 @@ export default function MetroMapInner({
         <Taps trainsRef={trainsRef} onSelect={onSelect} onSelectTrain={onSelectTrain} />
       </MapContainer>
       {trainCount !== null && (
-        <p className="on-ink readout pointer-events-none absolute top-3 right-3 z-[1000] flex h-9 items-center rounded-md px-3 pt-[3px] text-[15px] font-medium">
+        <p className="on-ink readout pointer-events-none absolute top-3 right-3 z-[1000] flex h-9 items-center rounded-md px-3 pt-[3px] text-sm font-medium lg:text-base">
           {trainCount === 0 ? text.noneRunning : text.running(trainCount)}
         </p>
       )}
@@ -482,7 +497,7 @@ export default function MetroMapInner({
           onClick={() => setResetToken((token) => token + 1)}
           className={cn(MAP_BUTTON, "animate-pop absolute right-3 bottom-8 z-[1000]")}
         >
-          <LocateFixed className="-mt-[3px] size-4" strokeWidth={2} aria-hidden />
+          <LocateFixed className="-mt-[3px]" aria-hidden />
           {text.resetView}
         </button>
       )}
