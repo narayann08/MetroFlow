@@ -30,9 +30,11 @@ There is one exception. If you press "I'm on this train", your phone compares it
 
 | Trains | Source |
 |---|---|
-| To and from Gandhinagar and GIFT City | Exact times printed by GMRC |
-| Other Red Line trains | The timetable in `lib/metro/`, and GMRC's frequency chart after 10 pm. Can be a minute or two off |
-| Blue Line | GMRC only prints how often trains run, so the times are worked out from that. They always say "about" |
+| To and from Gandhinagar and GIFT City | Times printed by GMRC for nine stations. The minutes at the stations in between are ours |
+| Other Red Line trains | GMRC only prints how often they run, and the first and last ones. The rest is from the timetable in `lib/metro/` and can be a minute or two off, so these say "about" |
+| Blue Line | GMRC only prints how often trains run, so the times are worked out from that. They always say "about", and can be a few minutes off |
+
+A time without "about" is one of GMRC's own. `npm test` compares all 84 trains of its timetable with the site, at every station GMRC prints.
 
 How full a train is ("usually quiet") is a guess from the hour and the line, and nobody has checked the parking list. On public holidays trains may run differently.
 

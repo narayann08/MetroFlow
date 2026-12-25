@@ -6,7 +6,7 @@
 // relative paths, not "@/": the metro tests run without that shortcut
 import { blueLineEvery } from "./metro-frequency"
 import type { DayKind } from "./guide"
-import { minuteAt } from "./metro-trip"
+import { isAboutTrain, minuteAt } from "./metro-trip"
 import { schedulesByStation } from "./metro/timetable"
 
 export interface TimetableHour {
@@ -17,6 +17,8 @@ export interface TimetableHour {
     time: string
     /** The id of the station where this train ends. */
     end: string
+    /** GMRC prints no time for it, ours is worked out. */
+    isAbout: boolean
   }[]
   /** Minutes between Blue Line trains, two of them where that changes within the hour. Empty on other lines. */
   every: string[]
@@ -44,7 +46,7 @@ export function dayTimetable(stationId: string, nextId: string, kind: DayKind): 
     if (hours.at(-1)?.hour !== hour) hours.push({ hour, trains: [], every: [] })
     const row = hours.at(-1)!
     const end = train.stations.at(-1)!
-    row.trains.push({ time: `${hour.slice(0, 3)}${two(minute % 60)}`, end })
+    row.trains.push({ time: `${hour.slice(0, 3)}${two(minute % 60)}`, end, isAbout: isAboutTrain(train.id) })
     perEnd.set(end, (perEnd.get(end) ?? 0) + 1)
     if (train.line === "blue") {
       // the hour in which a train starts decides how long after it the next one comes, at every stop

@@ -10,6 +10,7 @@
  */
 
 import { expect, test } from "vitest"
+import { isAboutTrain } from "../../lib/metro-trip"
 import { trainSchedules, type TrainSchedule } from "../../lib/metro/timetable"
 
 const TO_MAHATMA_MANDIR = `
@@ -140,6 +141,12 @@ test.each([
 
   expect(printed).toHaveLength(count)
   expect(ours.map((train) => asPrinted(train, stations)).sort()).toEqual(printed)
+  expect(ours.filter(({ id }) => isAboutTrain(id))).toEqual([])
+})
+
+test("only these 84 trains go without about, on every day of the week", () => {
+  expect(trainSchedules.filter(({ id }) => !isAboutTrain(id))).toHaveLength(34 + 34 + 8 + 8)
+  expect(trainSchedules.filter(({ id, line }) => line === "blue" && !isAboutTrain(id))).toEqual([])
 })
 
 // GMRC's chart of December 2026: every 12 minutes, every 20 from 10 pm, first and last trains.

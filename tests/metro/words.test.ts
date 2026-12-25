@@ -48,11 +48,12 @@ test("a whole hour has no minutes beside it", () => {
   for (const text of all) expect(text.minutes(120), text.language).not.toMatch(/0/)
 })
 
-test("Blue Line times say about in every language", () => {
+test("times that GMRC doesn't print say about in every language", () => {
   expect(en.said("14:42", true)).toBe("about\u00a02:42\u00a0pm")
   expect(en.said("14:42", false)).toBe("2:42\u00a0pm")
   for (const text of all) expect(text.said("14:42", true)).toContain(text.about)
-  expect(en.saidAll(["18:20", "18:26"], true)).toBe("about 6:20\u00a0pm and 6:26\u00a0pm")
+  expect(en.saidAll(["18:20", "18:26"], [true, true])).toBe("about 6:20\u00a0pm and 6:26\u00a0pm")
+  expect(en.saidAll(["18:20", "18:26"], [false, true])).toBe("6:20\u00a0pm and about\u00a06:26\u00a0pm")
 })
 
 test("no text calls a train live, or promises minutes saved", () => {

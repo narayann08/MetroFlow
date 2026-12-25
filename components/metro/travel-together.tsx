@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { StationPicker } from "@/components/metro/station-picker"
 import { useText } from "@/hooks/use-text"
 import { meetOnTrain, type Meeting } from "@/lib/metro-meet"
-import type { MetroTrip } from "@/lib/metro-trip"
+import { arrivesAbout, leavesAbout, type MetroTrip } from "@/lib/metro-trip"
 import { stations, type Station } from "@/lib/metro/metroData"
 import type { Text } from "@/lib/words"
 
@@ -16,13 +16,13 @@ import type { Text } from "@/lib/words"
 function sentences(meeting: Meeting | "end", end: Station, trip: MetroTrip, text: Text): string[] {
   if (meeting === "end") return [text.meetAtEnd(text.name(end))]
   const station = text.name(meeting.station)
-  const time = text.said(meeting.time, trip.usesBlue)
+  const time = text.said(meeting.time, arrivesAbout(trip.legs))
   const together = text.meetTogether(meeting.stops, text.name(end))
   if (!meeting.trip) return [text.meetSame(station, time), together]
   const [{ departs, lineId }] = meeting.trip.legs
   const start = text.name(meeting.start)
   const often = meeting.trip.every ? ` ${text.sentence(text.every(meeting.trip.every))}` : ""
-  return [text.meetLeave(start, text.said(departs, lineId === "blue"), text.lines[lineId]) + often, text.meetAt(station, time), together]
+  return [text.meetLeave(start, text.said(departs, leavesAbout(meeting.trip.legs)), text.lines[lineId]) + often, text.meetAt(station, time), together]
 }
 
 interface TravelTogetherProps {

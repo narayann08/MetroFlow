@@ -20,7 +20,7 @@ import { addMinutes, rupees, withCard } from "@/lib/format"
 import { publicHoliday } from "@/lib/holidays"
 import { usualCrowd, type Crowd } from "@/lib/metro-crowd"
 import { metroPath, type When } from "@/lib/metro-link"
-import { trainBefore, type MetroTrip } from "@/lib/metro-trip"
+import { arrivesAbout, leavesAbout, trainBefore, type MetroTrip } from "@/lib/metro-trip"
 import type { Station } from "@/lib/metro/metroData"
 import type { Text } from "@/lib/words"
 
@@ -31,9 +31,10 @@ const isLastTrain = (trip: MetroTrip, now: string | null) =>
 /** The line people look for first: "Next train in 9 min". For a time that was asked for (`isAsked`) it is not the next one. */
 export function headline(trip: MetroTrip, now: string | null, text: Text, isAsked = false): string {
   const { departs } = trip.legs[0]
-  const said = text.said(departs, trip.startsOnBlue)
+  const isAbout = leavesAbout(trip.legs)
+  const said = text.said(departs, isAbout)
   if (trip.isNextDay && now) return text.firstTrainTomorrow(said)
-  const wait = now && countdown(departs, now, trip.startsOnBlue, text)
+  const wait = now && countdown(departs, now, isAbout, text)
   if (!now || trip.best > 0) return text.leaves(wait || said)
   if (trip.isFirst) return text.firstTrain(said)
   if (isLastTrain(trip, now)) return wait ? text.lastTrainIn(wait) : text.lastTrain(said)
@@ -47,7 +48,7 @@ export function headline(trip: MetroTrip, now: string | null, text: Text, isAske
  */
 function LeaveEarlier({ trip, from, to, date, now }: { trip: MetroTrip; from: Station; to: Station; date: string; now: string }) {
   const text = useText()
-  if (!trip.startsOnBlue) return null
+  if (trip.legs[0].lineId !== "blue") return null
   const isToGiftCity = to.lines.every((line) => line === "purple")
   const isPastRedLine = to.lines.every((line) => line === "green" || line === "purple")
   if (!isToGiftCity && !(isPastRedLine && trip.legs[0].departs === trip.last)) return null
@@ -78,7 +79,7 @@ function Facts({ trip, crowd }: { trip: MetroTrip; crowd: Crowd | null }) {
     <div>
       <dl className="readout flex flex-wrap gap-x-6 gap-y-1">
         <Fact what={text.duration}>
-          {trip.usesBlue && `${text.about} `}
+          {arrivesAbout(trip.legs) && `${text.about} `}
           {text.minutes(trip.minutes)}
         </Fact>
         <Fact what={text.fare}>{rupees(hasCard ? withCard(trip.fare) : trip.fare)}</Fact>
@@ -126,6 +127,7 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
   const crowd = usualCrowd(trainId, from.id, date, departs)
   const latest = trip.next.at(-1)!
   const arrives = trip.legs.at(-1)!.times.at(-1)!
+  const saidDeparts = text.said(departs, leavesAbout(trip.legs))
   const [start, end] = [text.name(from), text.name(to)]
   const nowThere = (when?.date ?? today) === today ? time : null
   return (
@@ -133,7 +135,7 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
       <div>
         <div className={`${BOARD} py-4`} style={boardStyle(lineId)} data-first>
           <h2 tabIndex={-1} className="sign readout text-2xl outline-none">
-            {hasGone ? text.left(text.said(departs, trip.startsOnBlue)) : headline(trip, nowThere, text, when !== null)}
+            {hasGone ? text.left(saidDeparts) : headline(trip, nowThere, text, when !== null)}
           </h2>
           <p className="mt-1 text-lg font-medium">{text.ride(text.lines[lineId], text.ends(towards))}</p>
           {(trip.every || !isToday) && (
@@ -145,7 +147,7 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
         </div>
         {isRunning && (
           <div className="relative -mx-4 border-b border-border px-4 pt-2 pb-3 transition-colors hover:bg-muted/60 sm:-mx-6 sm:px-6">
-            <ApproachStrip stationId={from.id} trainId={trainId} isAbout={trip.startsOnBlue}>
+            <ApproachStrip stationId={from.id} trainId={trainId} isAbout={leavesAbout(trip.legs)}>
               {/* its area covers the whole row */}
               <button type="button" className="to-train inline-flex items-center gap-1 text-base font-semibold text-foreground after:absolute after:inset-0" onClick={() => onShowTrain(trainId)}>
                 {text.showTrain}
@@ -159,7 +161,7 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
       <div>
         <TripTrains trip={trip} chosen={trip.best} onChoose={onChoose} />
         <div className="readout mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm text-soft">
-          <span>{trip.last && !isLastTrain(trip, nowThere) && text.lastTrain(text.said(trip.last, trip.startsOnBlue))}</span>
+          <span>{trip.last && !isLastTrain(trip, nowThere) && text.lastTrain(text.said(trip.last, trip.isLastAbout))}</span>
           {trip.last !== latest && (
             <button
               type="button"
@@ -183,7 +185,7 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
       <ShareLink
         path={metroPath({ from: from.id, to: to.id, when: { kind: "leave", date, time: departs } })}
         thing={text.thisTrip}
-        message={text.tripMessage(start, end, text.said(departs, trip.startsOnBlue), text.said(arrives, trip.usesBlue))}
+        message={text.tripMessage(start, end, saidDeparts, text.said(arrives, arrivesAbout(trip.legs)))}
       />
       <TravelTogether from={from} trip={trip} date={date} now={isToday ? time : "00:00"} />
     </section>

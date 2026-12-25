@@ -3,8 +3,8 @@
  * trains, the minutes, the fare, the last train and the steps with their times.
  *
  * The trains and the route come from the copied planner (lib/metro). This file adds what the
- * planner leaves out: how often Blue Line trains run, because their times are estimates, and
- * lines are called what the platform signs say.
+ * planner leaves out: which times GMRC prints and which are worked out, how often Blue Line trains
+ * run, and lines are called what the platform signs say.
  */
 
 // relative paths, not "@/": the metro tests run without that shortcut
@@ -39,6 +39,8 @@ export interface MetroLeg {
   trainId: string
   departs: string
   times: string[]
+  /** GMRC prints no times for this train, ours are worked out: say "about" with them. */
+  isAbout: boolean
 }
 
 export interface MetroTrip {
@@ -56,6 +58,7 @@ export interface MetroTrip {
   isNextDay: boolean
   /** Null when it has gone. */
   last: string | null
+  isLastAbout: boolean
   /** With the next train, from leaving to getting there, the wait at a change included. */
   minutes: number
   fare: number
@@ -64,10 +67,12 @@ export interface MetroTrip {
   legs: MetroLeg[]
   /** The legs of each of the next trains. */
   ways: MetroLeg[][]
-  /** Blue Line times are worked out, not printed by GMRC: say "about" with them. */
-  startsOnBlue: boolean
-  usesBlue: boolean
 }
+
+/** Whether to say "about" with the time when one of these ways leaves, and with the one when it gets there. */
+export const leavesAbout = (way: MetroLeg[]) => way[0].isAbout
+/** After a train without exact times the next ones are "about" too: which of them you catch depends on it. */
+export const arrivesAbout = (way: MetroLeg[]) => way.some((leg) => leg.isAbout)
 
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 /** When to leave, in minutes from midnight. Trains that would only mean a longer wait at a change are left out. */
@@ -87,6 +92,9 @@ export function everyOfTrain(trainId: string): string | null {
   const isLast = !trainSchedules.some((other) => other.dayType === train.dayType && other.stations[0] === train.stations[0] && startOf(other.id) > startOf(trainId))
   return isLast ? null : blueLineEvery(train.dayType!, startOf(trainId))
 }
+
+/** GMRC prints the times of the trains to and from Gandhinagar and GIFT City, and those all stop at GNLU. All others are worked out. */
+export const isAboutTrain = (trainId: string) => !stopsOfTrain(trainId).includes("gnlu")
 
 /** When a train is at one of its stops, in minutes from midnight. */
 export const minuteAt = (train: TrainSchedule, stationId: string) => toMinutes(train.startTime) + train.stationTimes[train.stations.indexOf(stationId)]
@@ -119,6 +127,7 @@ function legsOf(route: PlannedRoute): MetroLeg[] {
       ...{ lineId, line: LINES[lineId].name, towards: endsOfTrains(from, step.station.id, train), stops, trainId: train.id },
       departs: toTime(minuteAt(train, from)),
       times: stops.map((stop) => toTime(minuteAt(train, stop.id))),
+      isAbout: isAboutTrain(train.id),
     }
     from = step.station.id
     return [leg]
@@ -161,8 +170,7 @@ export function metroTrip(fromId: string, toId: string, date: string, time: stri
   const arrives = ways.map((way) => way.at(-1)!.times.at(-1)!)
 
   const legs = ways[0]
-  const startsOnBlue = legs[0].lineId === "blue"
-  const isOften = startsOnBlue && coming.length > 1 && !areFarApart(useful, coming[0])
+  const isOften = legs[0].lineId === "blue" && coming.length > 1 && !areFarApart(useful, coming[0])
   return {
     next: next.map(toTime),
     arrives,
@@ -172,13 +180,12 @@ export function metroTrip(fromId: string, toId: string, date: string, time: stri
     isFirst: coming.length === trains.length,
     isNextDay: false,
     last: toTime(last),
+    isLastAbout: lastRide.isAbout,
     minutes: minutesOf(legs),
     fare: lastRoute.fare,
     best: 0,
     legs,
     ways,
-    startsOnBlue,
-    usesBlue: legs.some((leg) => leg.lineId === "blue"),
   }
 }
 

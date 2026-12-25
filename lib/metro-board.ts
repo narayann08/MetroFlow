@@ -8,7 +8,7 @@
 
 // relative paths, not "@/": the metro tests run without that shortcut
 import { LINE_IDS, type LineId } from "./metro-lines"
-import { metroTrip } from "./metro-trip"
+import { leavesAbout, metroTrip } from "./metro-trip"
 import { lineStations } from "./metro/segmentTimings"
 
 export interface BoardRow {
@@ -33,8 +33,9 @@ export interface BoardRow {
   isNextDay: boolean
   /** The last train of the day, null when it has gone. */
   last: string | null
-  /** Blue Line times are worked out, not printed by GMRC: say "about" with them. */
-  isAbout: boolean
+  /** For each of `next`, and for `last`: GMRC prints no time for it, ours is worked out, so say "about". */
+  isAbout: boolean[]
+  isLastAbout: boolean
 }
 
 /** The rows of a station on `date` ("2027-01-20"), with the first trains from `time` on ("17:30"). */
@@ -47,19 +48,21 @@ export function stationBoard(stationId: string, date: string, time: string): Boa
     return [stops[index + 1], stops[index - 1]].flatMap((neighbour) => {
       const trip = neighbour ? metroTrip(stationId, neighbour, date, time) : null
       if (!trip) return []
+      const shown = trip.isNextDay ? 1 : trip.next.length
       return {
         line,
         nextStop: neighbour,
         towards: trip.legs[0].towards,
-        next: trip.isNextDay ? trip.next.slice(0, 1) : trip.next,
-        ends: trip.isNextDay ? trip.ends.slice(0, 1) : trip.ends,
+        next: trip.next.slice(0, shown),
+        ends: trip.ends.slice(0, shown),
         lastEnd: trip.lastEnd,
         trainId: trip.legs[0].trainId,
         every: trip.every,
         isFirst: trip.isFirst,
         isNextDay: trip.isNextDay,
         last: trip.last,
-        isAbout: trip.startsOnBlue,
+        isAbout: trip.ways.slice(0, shown).map(leavesAbout),
+        isLastAbout: trip.isLastAbout,
       }
     })
   })

@@ -87,6 +87,8 @@ export interface Words {
   /** Of today, before the hour it is now. */
   goneTrains: (isShown: boolean) => string
   everyDay: string
+  /** What the "~" before a time in the timetable of a station means. */
+  aboutSign: string
   /** After the ends that have a letter: "M to Mahatma Mandir, G to GIFT City, the others to Koteshwar Road". */
   othersTo: (end: string) => string
   tripFromHere: string
@@ -303,6 +305,7 @@ export const en: Words = {
   allTrains: "All trains",
   goneTrains: (isShown) => `${isShown ? "Hide" : "Show"} earlier trains`,
   everyDay: "These trains run every day.",
+  aboutSign: "~ means about: GMRC prints no times for these trains.",
   othersTo: (end) => `the others to ${end}`,
   tripFromHere: "Trip from here",
   tripToHere: "Trip to here",
@@ -471,7 +474,8 @@ export const en: Words = {
     "MetroFlow is a personal project, and it can be wrong. Before a trip that matters, check the times at the station.",
     "No train here is live: GMRC publishes no positions, so trains are placed by the timetable.",
     "On a train you can press \"I'm on this train\". Your phone then measures how late that one really is, and it moves on the map to where it is. If you send it to someone, the link holds the minutes, not your position.",
-    "GMRC prints exact times only for trains to and from Gandhinagar and GIFT City. Other Red Line trains can be a minute or two off. For the Blue Line it prints only how often trains run, so our times there are worked out from that and say \"about\".",
+    "A time without \"about\" is from GMRC's timetable, which has the trains to and from Gandhinagar and GIFT City. It gives their times at nine stations. At the stations in between, the minutes are ours.",
+    "\"About\" means that GMRC prints no times for that train. On the Red Line ours can be a minute or two off. For the Blue Line GMRC only says how often trains run, so ours are worked out from that and can be a few minutes off.",
     "How full a train is, is a guess from the hour and the line. Nobody counts.",
     "There are no accounts. Your language, card, daily trip, last searches and recent trips are kept on this device only, and your position is never sent or kept.",
   ],

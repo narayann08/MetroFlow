@@ -9,7 +9,7 @@ import { Rail } from "@/components/metro/line-mark"
 import { trackColors } from "@/components/metro/trip-trains"
 import { useText } from "@/hooks/use-text"
 import { clock, minutesUntil } from "@/lib/format"
-import type { MetroLeg, MetroTrip } from "@/lib/metro-trip"
+import { arrivesAbout, type MetroLeg, type MetroTrip } from "@/lib/metro-trip"
 import type { Station } from "@/lib/metro/metroData"
 import { cn } from "@/lib/utils"
 
@@ -67,8 +67,7 @@ export function MetroSteps({ trip, from, to }: { trip: MetroTrip; from: Station;
   const text = useText()
   const steps: Step[] = [{ what: <At what={text.startAt} station={from} />, above: null, below: trackColors(trip.legs[0]).slice(0, 1) }]
   trip.legs.forEach((leg, index) => {
-    // after a Blue Line ride the other lines are "about" too: which train you catch depends on it
-    const isAbout = trip.legs.slice(0, index + 1).some(({ lineId }) => lineId === "blue")
+    const isAbout = arrivesAbout(trip.legs.slice(0, index + 1))
     const next: MetroLeg | undefined = trip.legs[index + 1]
     const colors = trackColors(leg)
     steps.push(
@@ -76,7 +75,7 @@ export function MetroSteps({ trip, from, to }: { trip: MetroTrip; from: Station;
       {
         time: leg.times.at(-1),
         isAbout,
-        what: next ? <At what={text.changeAtStep} station={leg.stops.at(-1)!} wait={text.nextTrain(text.inMinutes(minutesUntil(next.departs, leg.times.at(-1)!), isAbout || next.lineId === "blue"))} /> : <At what={text.getOffAt} station={to} />,
+        what: next ? <At what={text.changeAtStep} station={leg.stops.at(-1)!} wait={text.nextTrain(text.inMinutes(minutesUntil(next.departs, leg.times.at(-1)!), isAbout || next.isAbout))} /> : <At what={text.getOffAt} station={to} />,
         above: colors.at(-1)!,
         below: next ? trackColors(next).slice(0, 1) : null,
       },

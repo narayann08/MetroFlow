@@ -6,7 +6,7 @@
 
 import { expect, test } from "vitest"
 import { blueLineEvery } from "../../lib/metro-frequency"
-import { metroTrip, type MetroTrip } from "../../lib/metro-trip"
+import { arrivesAbout, leavesAbout, metroTrip, type MetroTrip } from "../../lib/metro-trip"
 import { stations } from "../../lib/metro/metroData"
 import { lineStations, trainSchedules } from "../../lib/metro/timetable"
 
@@ -26,9 +26,13 @@ function trip(from: string, to: string, date: string, time: string) {
   return found
 }
 
+/** Which of the next trains say "about" when they leave, and when they get there. */
+const abouts = ({ ways }: MetroTrip) => [ways.map(leavesAbout), ways.map(arrivesAbout)]
+
 test("a direct Red Line trip has clock times, exact minutes and no change", () => {
   const found = trip("vadaj", "apmc", WEDNESDAY, "12:00")
-  expect(found).toMatchObject({ next: ["12:01", "12:14", "12:25"], every: null, isNextDay: false, last: "23:13", minutes: 22, fare: 15, usesBlue: false })
+  expect(found).toMatchObject({ next: ["12:01", "12:14", "12:25"], every: null, isNextDay: false, last: "23:13", minutes: 22, fare: 15 })
+  expect(abouts(found)).toEqual([[true, false, true], [true, false, true]]) // GMRC prints only the train at 12:14, from Mahatma Mandir
   expect(found.legs).toHaveLength(1)
   expect(found.legs[0]).toMatchObject({ line: "Red Line", towards: "APMC" })
   expect(found.legs[0].stops.map((stop) => stop.name)).toEqual([
@@ -44,16 +48,18 @@ test("a train that leaves in this very minute is still at the platform, and a mi
 test("a trip from the Blue Line has times worked out from GMRC's chart, and says how often trains run", () => {
   // every 10 minutes from Thaltej Gam at that hour, and 2 minutes to Thaltej
   const found = trip("thaltej", "paldi", WEDNESDAY, "14:40")
-  expect(found).toMatchObject({ next: ["14:42", "14:52", "15:02"], every: "10", last: "23:02", fare: 15, startsOnBlue: true, usesBlue: true })
+  expect(found).toMatchObject({ next: ["14:42", "14:52", "15:02"], every: "10", last: "23:02", fare: 15 })
+  expect(abouts(found)).toEqual([[true, true, true], [true, true, true]])
   expect(found.legs.map((leg) => [leg.line, leg.towards, leg.stops.length, leg.stops.at(-1)?.name])).toEqual([
     ["Blue Line", "Vastral Gam", 6, "Old High Court"],
     ["Red Line", "APMC", 2, "Paldi"],
   ])
 })
 
-test("a trip that only ends on the Blue Line has the Red Line's clock times", () => {
+test("a trip that only ends on the Blue Line leaves at the Red Line's clock times", () => {
   const found = trip("apmc", "gujarat_university", WEDNESDAY, "12:00")
-  expect(found).toMatchObject({ next: ["12:01", "12:13", "12:25"], every: null, startsOnBlue: false, usesBlue: true })
+  expect(found).toMatchObject({ next: ["12:01", "12:13", "12:25"], every: null })
+  expect(abouts(found)).toEqual([[true, false, true], [true, true, true]])
   expect(found.legs[1]).toMatchObject({ line: "Blue Line", towards: "Thaltej Gam" })
 })
 
@@ -203,7 +209,7 @@ test("the same line works both ways", () => {
 
 test("from the Blue Line to GIFT City it names the few trains that go there, never 'every 10 min'", () => {
   const found = trip("thaltej", "gift_city", WEDNESDAY, "10:00")
-  expect(found).toMatchObject({ next: ["15:12", "15:52", "17:13"], arrives: ["16:12", "16:59", "18:12"], every: null, last: "18:02", minutes: 60, fare: 30, startsOnBlue: true })
+  expect(found).toMatchObject({ next: ["15:12", "15:52", "17:13"], arrives: ["16:12", "16:59", "18:12"], every: null, last: "18:02", minutes: 60, fare: 30 })
   expect(found.legs[1].departs).toBe("15:30") // GMRC's own time at Old High Court
   expect(rides(found)).toEqual([
     ["blue", "Blue Line", "Vastral Gam", "Old High Court"],
@@ -218,7 +224,8 @@ test("from the Blue Line to GIFT City it names the few trains that go there, nev
 
 test("a change to the Purple Line has only the trains that meet one", () => {
   const found = trip("sector_1", "pdpu", SUNDAY, "11:00")
-  expect(found).toMatchObject({ next: ["15:33", "16:23", "17:36"], every: null, last: "18:25", usesBlue: false })
+  expect(found).toMatchObject({ next: ["15:33", "16:23", "17:36"], every: null, last: "18:25", isLastAbout: false })
+  expect(abouts(found).flat()).not.toContain(true)
   expect(rides(found)).toEqual([
     ["green", "Yellow Line", "APMC", "GNLU"],
     ["purple", "Purple Line", "GIFT City", "PDEU"],
@@ -257,7 +264,7 @@ function makesSense(found: MetroTrip, from: string, to: string, time: string): b
     Number.isInteger(found.minutes) &&
     found.minutes >= way.length - 1 && // stations are at least a minute apart
     found.minutes <= 120 &&
-    (found.every === null || found.startsOnBlue) &&
+    (found.every === null || found.legs[0].lineId === "blue") &&
     found.next.length > 0 &&
     isTimely &&
     clocks[0] === found.next[0] &&

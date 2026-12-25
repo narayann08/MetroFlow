@@ -20,7 +20,7 @@ import { LINES } from "@/lib/metro-lines"
 import type { Late } from "@/lib/metro-measure"
 import { metroPath } from "@/lib/metro-link"
 import { placeInRun, trainRun, type TrainRun, waitingRun } from "@/lib/metro-run"
-import { everyOfTrain } from "@/lib/metro-trip"
+import { everyOfTrain, isAboutTrain } from "@/lib/metro-trip"
 import { cn } from "@/lib/utils"
 
 const CHECK_MS = 1000 // the same as the slide of a train in globals.css
@@ -43,7 +43,7 @@ function look(trainId: string, late: number, before: Seen | null): Seen {
 }
 
 /** Where the train is, in words and drawn: on the way from the stop at the left to the one at the right. */
-function WhereNow({ run, now, isBlue, late }: { run: TrainRun; now: string; isBlue: boolean; late: Late | null }) {
+function WhereNow({ run, now, isAbout, late }: { run: TrainRun; now: string; isAbout: boolean; late: Late | null }) {
   const text = useText()
   const { train, stops, at } = run
   const isAtStop = train.isStopped || at === 0
@@ -53,7 +53,7 @@ function WhereNow({ run, now, isBlue, late }: { run: TrainRun; now: string; isBl
   return (
     <div className="readout mt-1" data-first>
       <p className="sign text-2xl text-balance">{isAtStop ? text.at(lastName) : text.between(lastName, nextName)}</p>
-      <p className="mt-1 text-base">{text.nextStop(nextName, countdown(next.time, now, isBlue, text) ?? text.said(next.time, isBlue))}</p>
+      <p className="mt-1 text-base">{text.nextStop(nextName, countdown(next.time, now, isAbout, text) ?? text.said(next.time, isAbout))}</p>
       {late && <p className="text-base font-semibold">{text.late(minutesLate(late))}</p>}
       <div className="mt-4" aria-hidden>
         <div className="relative h-7" style={{ marginRight: PICTURE_WIDTH }}>
@@ -158,7 +158,7 @@ export function TrainPanel({ trainId, late, onLate, isRiding, backLabel, onBack,
   }, [trainId, seconds])
   const ride = useRide(trainId, isRiding, isOver, onLate)
 
-  const isBlue = run?.train.line === "blue"
+  const isAbout = isAboutTrain(trainId)
   const now = timeIst(moment)
   const every = isOver ? null : everyOfTrain(trainId)
   const end = run && text.name(run.stops[run.stops.length - 1].station)
@@ -174,7 +174,7 @@ export function TrainPanel({ trainId, late, onLate, isRiding, backLabel, onBack,
           {title}
         </h2>
         {run && !isOver ? (
-          <WhereNow run={run} now={now} isBlue={isBlue} late={late} />
+          <WhereNow run={run} now={now} isAbout={isAbout} late={late} />
         ) : (
           <p data-first className="sign mt-1 text-2xl">
             {end ? text.reachedEnd(end) : text.notRunning}
@@ -184,10 +184,10 @@ export function TrainPanel({ trainId, late, onLate, isRiding, backLabel, onBack,
       </div>
       {run && !isOver && (
         <div className="mt-4">
-          <Ride status={ride.status} late={late} isBlue={isBlue} onStart={ride.start} onStop={ride.stop} />
+          <Ride status={ride.status} late={late} isAbout={isAbout} onStart={ride.start} onStop={ride.stop} />
         </div>
       )}
-      {isOver && isBlue && <p className="mt-4 text-base text-soft">{text.approximate}</p>}
+      {run && isOver && isAbout && <p className="mt-4 text-base text-soft">{text.approximate}</p>}
       {run && (
         <div className="mt-4">
           <Stops run={run} isOver={isOver} onStation={onStation} />

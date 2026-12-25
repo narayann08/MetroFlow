@@ -7,7 +7,7 @@ import { Fragment } from "react"
 import { lineBetween } from "@/components/metro/line-mark"
 import { useText } from "@/hooks/use-text"
 import { LINES } from "@/lib/metro-lines"
-import { withTrain, type MetroLeg, type MetroTrip } from "@/lib/metro-trip"
+import { arrivesAbout, leavesAbout, withTrain, type MetroLeg, type MetroTrip } from "@/lib/metro-trip"
 
 /** The colour of the track to each stop: a train to Gandhinagar goes on from the Red Line to the Yellow Line. */
 export const trackColors = (leg: MetroLeg) =>
@@ -64,15 +64,15 @@ export function TripTrains({ trip, chosen, onChoose }: TripTrainsProps) {
             className="trip-train col-span-3 grid grid-cols-subgrid items-end gap-x-3 px-3 pt-2 pb-1.5 text-left"
             onClick={() => onChoose(index)}
           >
-            <Time time={time} isAbout={trip.startsOnBlue} />
+            <Time time={time} isAbout={leavesAbout(trip.ways[index])} />
             <span className="mb-1.5 min-w-0 text-center">
               <span className="-mt-1 block truncate pt-1 text-xs text-soft">
-                {trip.usesBlue && `${text.about} `}
+                {arrivesAbout(trip.ways[index]) && `${text.about} `}
                 {text.minutes(withTrain(trip, index).minutes)}
               </span>
               <TripBar legs={trip.ways[index]} />
             </span>
-            <Time time={trip.arrives[index]} isAbout={trip.usesBlue} className="text-right" />
+            <Time time={trip.arrives[index]} isAbout={arrivesAbout(trip.ways[index])} className="text-right" />
           </button>
         </li>
       ))}

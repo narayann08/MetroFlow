@@ -63,14 +63,14 @@ export function FindMyTrain({ trainsHere, onTrain }: FindMyTrainProps) {
 interface RideProps {
   status: RideStatus
   late: Late | null
-  /** Blue Line: the times it is measured against are worked out, not printed. */
-  isBlue: boolean
+  /** The times it is measured against are worked out, not printed by GMRC. */
+  isAbout: boolean
   onStart: () => void
   onStop: () => void
 }
 
 /** Under a train: where its place comes from, the timetable or a phone inside it, and the button to measure. */
-export function Ride({ status, late, isBlue, onStart, onStop }: RideProps) {
+export function Ride({ status, late, isAbout, onStart, onStop }: RideProps) {
   const text = useText()
   const isOn = status === "asking" || status === "measuring" || status === "weak" || status === "elsewhere"
   const hasLast = status === "weak" && late?.isOwn
@@ -85,7 +85,7 @@ export function Ride({ status, late, isBlue, onStart, onStop }: RideProps) {
     <div className="space-y-3">
       <p className="text-base text-soft">
         {late ? (late.isOwn ? text.measuredHere(clock(late.seen)) : text.measuredThere(clock(late.seen))) : text.placedByTimetable}
-        {isBlue && ` ${text.approximate}`}
+        {isAbout && ` ${text.approximate}`}
       </p>
       <p role="status" className={cn("text-base empty:hidden", status === "asking" || hasLast ? "text-soft" : "text-warning")}>
         {notes[status]}

@@ -12,7 +12,7 @@ import { approachTo, beforeStart } from "@/lib/metro-strip"
 interface ApproachStripProps {
   stationId: string
   trainId: string
-  /** On the Blue Line the stops are "about" too: they follow from times that are worked out. */
+  /** GMRC prints no times for this train. Then the stops are "about" too: they follow from times that are worked out. */
   isAbout: boolean
   /** Stands beside the number of stops. */
   children?: ReactNode

@@ -1,7 +1,8 @@
 /**
  * day-trains.tsx: all trains of a day in one direction, a row for each hour, like the timetable on
  * a platform. Only the Blue Line runs differently on Saturdays and Sundays, so only there the day
- * can be chosen. Where trains don't all go equally far, a letter says which one goes further.
+ * can be chosen. Where trains don't all go equally far, a letter says which one goes further, and
+ * where GMRC prints the times of some only, the others have a "~".
  */
 
 import { ChevronDown } from "lucide-react"
@@ -51,6 +52,8 @@ export function DayTrains({ line, stationId, nextStop, day, now }: DayTrainsProp
   const hasGone = nowHour !== null && hours[0].hour < nowHour
   const shown = hasGone && !showsGone ? hours.filter(({ hour }) => hour >= nowHour) : hours
   const [most, ...further] = ends
+  /** Blue Line hours say "about" once for all their trains. */
+  const hasSigns = line !== "blue" && hours.some(({ trains }) => trains.some(({ isAbout }) => isAbout))
   return (
     <div className="animate-fade relative space-y-3 pb-5">
       <div ref={start} className="pointer-events-none absolute inset-x-0 top-0 h-[240px] scroll-mb-4" aria-hidden />
@@ -80,6 +83,7 @@ export function DayTrains({ line, stationId, nextStop, day, now }: DayTrainsProp
           <span>{text.othersTo(text.name(stations[most]))}</span>
         </p>
       )}
+      {hasSigns && <p className="text-sm text-soft">{text.aboutSign}</p>}
       <ol className="readout divide-y divide-border border-t border-border" aria-label={text.allTrains}>
         {shown.map(({ hour, trains, every }) => (
           <li key={hour} className="flex gap-2 py-2">
@@ -92,9 +96,13 @@ export function DayTrains({ line, stationId, nextStop, day, now }: DayTrainsProp
                 </p>
               )}
               <ul className={cn("grid text-base", further.length > 0 ? "grid-cols-[repeat(auto-fill,minmax(66px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(52px,1fr))]")}>
-                {trains.map(({ time, end }) => (
+                {trains.map(({ time, end, isAbout }) => (
                   <li key={time} className={cn("flex items-center gap-1 leading-6", nowHour !== null && now !== null && time < now ? "text-muted-foreground" : "font-medium")}>
-                    {clockInHour(time)}
+                    {hasSigns && isAbout && <span className="sr-only">{text.about} </span>}
+                    <span>
+                      {hasSigns && isAbout && <span aria-hidden>~</span>}
+                      {clockInHour(time)}
+                    </span>
                     {further.includes(end) && <EndMark end={end} />}
                     {ends.length > 1 && <span className="sr-only">{text.to(text.name(stations[end]))}</span>}
                   </li>

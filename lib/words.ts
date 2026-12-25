@@ -29,6 +29,7 @@ function nameIn(station: Station, language: Language): string {
 export function textIn(language: Language) {
   const words = WORDS[language]
   const list = (names: string[], joint: string) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} ${joint} ${names.at(-1)}` : (names[0] ?? ""))
+  const said = (time: string, isAbout: boolean) => `${isAbout ? `${words.about}${NBSP}` : ""}${clock(time)}`
   return {
     ...words,
     language,
@@ -39,10 +40,11 @@ export function textIn(language: Language) {
       const found = names.split(/, | or /).map((name) => byName.get(name))
       return list(found.flatMap((station) => (station ? nameIn(station, language) : [])), words.or) || names
     },
-    /** "2:49 pm", or "about 2:49 pm" on the Blue Line: GMRC prints no times for it, ours are worked out. */
-    said: (time: string, isAbout: boolean) => `${isAbout ? `${words.about}${NBSP}` : ""}${clock(time)}`,
-    /** "6:20 pm and 6:26 pm", with one "about" for all of them. */
-    saidAll: (times: string[], isAbout: boolean) => `${isAbout ? `${words.about} ` : ""}${list(times.map(clock), words.and)}`,
+    /** "2:49 pm", or "about 2:49 pm" for a train that GMRC prints no times for: ours are worked out. */
+    said,
+    /** "6:20 pm and 6:26 pm", with one "about" for all of them or one at each that needs it. */
+    saidAll: (times: string[], isAbout: boolean[]) =>
+      isAbout.every(Boolean) ? `${words.about} ${list(times.map(clock), words.and)}` : list(times.map((time, index) => said(time, isAbout[index])), words.and),
     /** 518 metres is "about 500 m". To the nearest 50, because the way there is longer than the straight line anyway. */
     distance: (metres: number) => {
       if (metres >= 9_950) return words.kilometres(Math.round(metres / 1000).toLocaleString("en-IN"))

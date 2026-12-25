@@ -6,7 +6,7 @@
 import { expect, test } from "vitest"
 import { addMinutes } from "../../lib/format"
 import { stationBoard, type BoardRow } from "../../lib/metro-board"
-import { minuteAt } from "../../lib/metro-trip"
+import { isAboutTrain, minuteAt } from "../../lib/metro-trip"
 import { stations } from "../../lib/metro/metroData"
 import { trainSchedules } from "../../lib/metro/timetable"
 
@@ -65,12 +65,12 @@ test("where lines meet, a row names only the places its trains go to", () => {
 
 test("every line has its next trains, and the Blue Line says how often they run", () => {
   expect(board("vadaj", "12:00")).toMatchObject([
-    { line: "red", towards: RED_LINE_NORTH, next: ["12:10", "12:23", "12:34"], every: null, isNextDay: false, last: "23:32", isAbout: false },
-    { line: "red", towards: "APMC", next: ["12:01", "12:14", "12:25"], every: null, isNextDay: false, last: "23:13", isAbout: false },
+    { line: "red", towards: RED_LINE_NORTH, next: ["12:10", "12:23", "12:34"], every: null, isNextDay: false, last: "23:32", isAbout: [false, true, false], isLastAbout: true },
+    { line: "red", towards: "APMC", next: ["12:01", "12:14", "12:25"], every: null, isNextDay: false, last: "23:13", isAbout: [true, false, true], isLastAbout: true },
   ])
   // the rush from 5 to 8 pm: 33 trains in 180 minutes
   expect(board("thaltej_gam")).toMatchObject([
-    { line: "blue", towards: "Vastral Gam", next: ["17:33", "17:38", "17:44"], every: "5 to 6", isNextDay: false, last: "23:00", isAbout: true },
+    { line: "blue", towards: "Vastral Gam", next: ["17:33", "17:38", "17:44"], every: "5 to 6", isNextDay: false, last: "23:00", isAbout: [true, true, true], isLastAbout: true },
   ])
 })
 
@@ -83,10 +83,10 @@ test("at GNLU the few trains to GIFT City stand on their own, hours apart", () =
 
 test("after its last train a row has the next day's first one, and the other rows go on", () => {
   const rows = board("old_high_court", "23:22")
-  expect(rowOf(rows, "blue", "Vastral Gam")).toMatchObject({ next: ["06:35"], every: null, isNextDay: true, last: null, isAbout: true })
+  expect(rowOf(rows, "blue", "Vastral Gam")).toMatchObject({ next: ["06:35"], every: null, isNextDay: true, last: null, isAbout: [true] })
   expect(rowOf(rows, "red", "APMC")).toMatchObject({ next: ["06:37"], isNextDay: true, last: null })
   expect(rowOf(rows, "red", "Koteshwar Road")).toMatchObject({ next: ["23:24"], isNextDay: false, last: "23:24" })
-  expect(rowOf(rows, "blue", "Thaltej Gam")).toMatchObject({ next: ["23:31"], every: null, last: "23:31" }) // no train comes after it
+  expect(rowOf(rows, "blue", "Thaltej Gam")).toMatchObject({ next: ["23:30"], every: null, last: "23:30" }) // no train comes after it
 })
 
 test("each train of a row says where it ends", () => {
@@ -119,8 +119,10 @@ test("every row of every station is right at any time of day", () => {
           const isRight =
             row.towards !== "" &&
             row.towards !== stations[id].name &&
-            row.isAbout === (row.line === "blue") &&
-            (row.every === null || row.isAbout) &&
+            row.isAbout.length === row.next.length &&
+            row.isAbout[0] === isAboutTrain(row.trainId) &&
+            row.isAbout.every((isAbout) => (row.line === "blue" ? isAbout : row.line === "red" || !isAbout)) &&
+            (row.every === null || row.line === "blue") &&
             row.next.length > 0 &&
             row.ends.length === row.next.length &&
             row.ends.every((end) => row.towards.includes(end)) &&

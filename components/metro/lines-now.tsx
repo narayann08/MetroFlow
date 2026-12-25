@@ -17,12 +17,12 @@ import { lineStations } from "@/lib/metro/segmentTimings"
 import type { Text } from "@/lib/words"
 
 /** The next first train from either end of a line: later today, or tomorrow's when today's last one has left both ends. */
-function firstTrain(line: LineId, date: string, time: string): { time: string; isTomorrow: boolean } | null {
+function firstTrain(line: LineId, date: string, time: string): { time: string; isAbout: boolean; isTomorrow: boolean } | null {
   const ids = lineStations[line]
   const rows = [ids[0], ids[ids.length - 1]].flatMap((id) => stationBoard(id, date, time)).filter((row) => row.line === line)
   const today = rows.filter((row) => !row.isNextDay)
-  const times = (today.length > 0 ? today : rows).map((row) => row.next[0]).sort()
-  return times.length > 0 ? { time: times[0], isTomorrow: today.length === 0 } : null
+  const [first] = (today.length > 0 ? today : rows).sort((a, b) => a.next[0].localeCompare(b.next[0]))
+  return first ? { time: first.next[0], isAbout: first.isAbout[0], isTomorrow: today.length === 0 } : null
 }
 
 /** The hours of GMRC's bus to GIFT City. The last train of the morning is still on its way when they begin. */
@@ -33,7 +33,7 @@ function whyNone(line: LineId, date: string, time: string, text: Text): string {
   if (isBusTime(line, time)) return text.busInstead(clock("16:06"))
   const first = firstTrain(line, date, time)
   if (!first) return ""
-  const said = text.said(first.time, line === "blue")
+  const said = text.said(first.time, first.isAbout)
   return first.isTomorrow ? text.firstTrainTomorrow(said) : text.firstTrain(said)
 }
 

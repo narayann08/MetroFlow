@@ -1,8 +1,8 @@
 /**
  * station-panel.tsx: one metro station: its name board, and for every line a band in its colour
  * with the minutes until the next train each way, where that is now, the trains after it and the
- * last one of the day. All trains of the day open under it. Blue Line rows say "about" and how
- * often trains run, because GMRC prints no times for them.
+ * last one of the day. All trains of the day open under it. A train that GMRC prints no times for
+ * says "about", and Blue Line rows also say how often trains run.
  */
 
 import { ChevronDown, ChevronRight, Navigation } from "lucide-react"
@@ -28,11 +28,11 @@ const hasEnds = (towards: string) => towards.includes(" or ")
 
 /** The next train in words: the part to read first, and what stands beside it. */
 function nextTrain({ next, towards, ends, isNextDay, isFirst, last, isAbout }: BoardRow, now: string, text: Text): { main: string; beside: string } {
-  const time = text.said(next[0], isAbout)
+  const time = text.said(next[0], isAbout[0])
   if (isNextDay) return { main: text.firstTrainTomorrow(time, hasEnds(towards) ? text.ends(ends[0]) : null), beside: "" }
   const isLast = next.length === 1 && next[0] === last
   const named = isFirst ? text.firstTrain(time) : isLast ? text.lastTrain(time) : time
-  const wait = countdown(next[0], now, isAbout, text)
+  const wait = countdown(next[0], now, isAbout[0], text)
   return wait ? { main: wait, beside: named } : { main: named, beside: "" }
 }
 
@@ -42,11 +42,11 @@ function LaterTrains({ row }: { row: BoardRow }) {
   const later = row.next.slice(1)
   if (row.isNextDay || later.length === 0) return null
   if (hasEnds(row.towards) && new Set(row.ends).size > 1) {
-    return later.map((time, index) => <p key={time}>{text.thenTo(text.said(time, row.isAbout), text.ends(row.ends[index + 1]), time === row.last)}</p>)
+    return later.map((time, index) => <p key={time}>{text.thenTo(text.said(time, row.isAbout[index + 1]), text.ends(row.ends[index + 1]), time === row.last)}</p>)
   }
   return (
     <>
-      <p>{text.then(text.saidAll(later, row.isAbout), later.at(-1) === row.last)}</p>
+      <p>{text.then(text.saidAll(later, row.isAbout.slice(1)), later.at(-1) === row.last)}</p>
       {hasEnds(row.towards) && <p className="text-sm text-soft">{text.allEndAt(text.ends(row.ends[0]))}</p>}
     </>
   )
@@ -69,7 +69,7 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
   const isMixed = hasEnds(row.towards) && new Set(row.ends).size > 1
   const crowd = row.isNextDay ? null : usualCrowd(row.trainId, stationId, date, row.next[0])
   const day = row.isNextDay ? addDays(date, 1) : date
-  const last = row.last && !row.next.includes(row.last) ? text.lastTrain(text.said(row.last, row.isAbout), hasEnds(row.towards) && row.lastEnd ? text.ends(row.lastEnd) : null) : null
+  const last = row.last && !row.next.includes(row.last) ? text.lastTrain(text.said(row.last, row.isLastAbout), hasEnds(row.towards) && row.lastEnd ? text.ends(row.lastEnd) : null) : null
   return (
     <li>
       <div className={cn("py-4", onShowTrain && "relative -mx-4 px-4 transition-colors hover:bg-muted/60 sm:-mx-6 sm:px-6")}>
@@ -83,7 +83,7 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
           )}
         </p>
         {!row.isNextDay && (
-          <ApproachStrip stationId={stationId} trainId={row.trainId} isAbout={row.isAbout}>
+          <ApproachStrip stationId={stationId} trainId={row.trainId} isAbout={row.isAbout[0]}>
             {crowd && <CrowdNote crowd={crowd} />}
           </ApproachStrip>
         )}

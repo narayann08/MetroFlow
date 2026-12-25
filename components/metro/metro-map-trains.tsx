@@ -23,6 +23,7 @@ import { minutesUntil } from "@/lib/format"
 import { LINES, type LineId } from "@/lib/metro-lines"
 import { trainRun } from "@/lib/metro-run"
 import { trainsAt, type MetroTrain, type TrackPoint } from "@/lib/metro-trains"
+import { isAboutTrain } from "@/lib/metro-trip"
 import type { Text } from "@/lib/words"
 
 const PANE = "metro-trains"
@@ -79,7 +80,7 @@ export function describeTrain({ id, line, towards, isStopped, nextStop }: MetroT
   const moment = new Date()
   const run = trainRun(id, moment, secondsLate)
   const minutes = run ? minutesUntil(run.stops[run.at].time, timeIst(moment)) : 0
-  return [name, `${stop} ${minutes > 0 ? text.inMinutes(minutes, line === "blue") : text.underAMinute}`]
+  return [name, `${stop} ${minutes > 0 ? text.inMinutes(minutes, isAboutTrain(id)) : text.underAMinute}`]
 }
 
 /** From the point on the track to the middle of the train beside it, in pixels. */
@@ -120,7 +121,7 @@ function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, late, comin
 
   const minutes = arrival ? minutesUntil(arrival.time, timeIst()) : 0
   const [tag, label] = [element.querySelector("b"), element.querySelector("span")]
-  const isAbout = train.line === "blue"
+  const isAbout = isAboutTrain(train.id)
   const wait = minutes > 0 ? `${isAbout ? `${text.about} ` : ""}${text.minutes(minutes)}` : text.now(isAbout)
   setText(tag, arrival ? wait : "")
   const [name, next] = isChosen ? describeTrain(train, text, late?.seconds) : ["", ""]
