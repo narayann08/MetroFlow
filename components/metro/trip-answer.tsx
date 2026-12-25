@@ -118,7 +118,7 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
   const arrives = trip.legs.at(-1)!.times.at(-1)!
   const [start, end] = [text.name(from), text.name(to)]
   return (
-    <section className="space-y-5" aria-label={text.fareOfTrip(start, end)}>
+    <section className="animate-fade space-y-5" aria-label={text.fareOfTrip(start, end)}>
       <div>
         <div className={`${BOARD} py-4`} style={boardStyle(lineId)} data-first>
           <h2 tabIndex={-1} className="sign readout text-[28px] outline-none sm:text-[30px]">

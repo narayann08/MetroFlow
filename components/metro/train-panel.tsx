@@ -152,7 +152,7 @@ export function TrainPanel({ trainId, backLabel, onBack, onStation }: TrainPanel
   const end = run && text.name(run.stops[run.stops.length - 1].station)
   const title = run && end ? text.ride(text.lines[run.train.line], end) : text.capital(text.thisTrain)
   return (
-    <section aria-label={text.thisTrain}>
+    <section aria-label={text.thisTrain} className="animate-fade">
       <div className={cn(BOARD, "-mt-4 rounded-t-2xl pt-2 pb-5 beside:-mt-5 beside:rounded-none")} style={run ? boardStyle(run.train.line) : NO_LINE}>
         <button type="button" className="btn -ml-3 px-3 pointer-coarse:h-11" onClick={onBack}>
           <ArrowLeft className="size-4" strokeWidth={2.5} aria-hidden />

@@ -82,7 +82,7 @@ export function CommutePanel({ date, time, onTrip }: { date: string; time: strin
   const [commute, saveCommute] = useCommute()
   const [isChanging, setIsChanging] = useState(false)
   return (
-    <section aria-label={text.commuteTitle}>
+    <section aria-label={text.commuteTitle} className="animate-fade">
       <h2 tabIndex={-1} className="sign text-[28px] outline-none">
         {text.commuteTitle}
       </h2>

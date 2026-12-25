@@ -92,7 +92,7 @@ export function GuidePanel({ topic, onTopic, ...rest }: GuidePanelProps) {
   const text = useText()
   if (topic) {
     return (
-      <section aria-label={text.topics[topic].title}>
+      <section aria-label={text.topics[topic].title} className="animate-fade">
         <button type="button" className="btn -ml-3 px-3 pointer-coarse:h-11" onClick={() => onTopic(null)}>
           <ArrowLeft className="size-4" strokeWidth={2.5} aria-hidden />
           {text.views.guide}
@@ -107,7 +107,7 @@ export function GuidePanel({ topic, onTopic, ...rest }: GuidePanelProps) {
     )
   }
   return (
-    <section aria-label={text.views.guide}>
+    <section aria-label={text.views.guide} className="animate-fade">
       <h2 tabIndex={-1} className="sign text-[28px] outline-none">
         {text.views.guide}
       </h2>
