@@ -11,11 +11,14 @@ export type Size = "tiny" | "far" | "near" | "close"
 
 export const sizeAt = (zoom: number): Size => (zoom >= 14 ? "close" : zoom >= 12.5 ? "near" : zoom >= 11 ? "far" : "tiny")
 
-/** `side`: how far left of the track a train runs. Two that pass each other don't touch, and one that stands at a station is beside its dot. */
+/**
+ * `side`: how far left of the track a train runs. Two that pass each other don't touch, and one that stands at a station is beside its dot.
+ * A train is shorter than the way to the next one behind it, which is 1.5 km at the busiest hour, so they never lie over each other.
+ */
 export const TRAIN: Record<Size, { length: number; width: number; side: number }> = {
-  tiny: { length: 19, width: 10, side: 7 },
-  far: { length: 30, width: 13, side: 9 },
-  near: { length: 38, width: 16, side: 10 },
+  tiny: { length: 10, width: 6, side: 5 },
+  far: { length: 22, width: 11, side: 8 },
+  near: { length: 36, width: 15, side: 10 },
   close: { length: 48, width: 20, side: 12 },
 }
 

@@ -15,6 +15,7 @@ import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react"
 import { useMap } from "react-leaflet"
 import type { ComingTrain } from "@/components/metro/metro-map"
 import { sizeAt, TRAIN } from "@/components/metro/metro-map-sizes"
+import { coveredBelow, openPart } from "@/components/metro/metro-map-view"
 import { useOnScreen } from "@/hooks/use-on-screen"
 import { useText } from "@/hooks/use-text"
 import { timeIst } from "@/lib/dates"
@@ -29,8 +30,10 @@ const STEP_MS = 1000 // the same as the slide in globals.css
 const CALM_STEP_MS = 10_000 // for people who asked their device for less motion: a jump now and then
 const COMING_SCALE = 1.2 // as in globals.css
 const TAG_GAP = 4 // between a train and its minutes
+const LOW_ROOM = 72 // for "Reset view" below the chosen train, and the number of trains above it
 const FOLLOW_MS = 500
-const EDGE = 14 // a chosen train closer to the edge of the map than this is brought back in
+const EDGE = 24 // a chosen train closer to the edge of the map than this is brought back in
+const BUTTON_ROOM = 100 // "Reset view", in the lower corner
 const ON_TRACK_KM = 0.08
 const KM_PER_DEGREE = 111.2
 const EAST_SHARE = 0.92 // a degree east is this much shorter than one north, at Ahmedabad
@@ -76,7 +79,7 @@ export function describeTrain({ id, line, towards, isStopped, nextStop }: MetroT
   const moment = new Date()
   const run = trainRun(id, moment, secondsLate)
   const minutes = run ? minutesUntil(run.stops[run.at].time, timeIst(moment)) : 0
-  return [name, `${stop} ${minutes > 0 ? text.inMinutes(minutes, false) : text.underAMinute}`]
+  return [name, `${stop} ${minutes > 0 ? text.inMinutes(minutes, line === "blue") : text.underAMinute}`]
 }
 
 /** From the point on the track to the middle of the train beside it, in pixels. */
@@ -117,7 +120,9 @@ function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, late, comin
 
   const minutes = arrival ? minutesUntil(arrival.time, timeIst()) : 0
   const [tag, label] = [element.querySelector("b"), element.querySelector("span")]
-  setText(tag, arrival ? (minutes > 0 ? text.minutes(minutes) : text.now) : "")
+  const isAbout = train.line === "blue"
+  const wait = minutes > 0 ? `${isAbout ? `${text.about} ` : ""}${text.minutes(minutes)}` : text.now(isAbout)
+  setText(tag, arrival ? wait : "")
   const [name, next] = isChosen ? describeTrain(train, text, late?.seconds) : ["", ""]
   setText(label && label.firstElementChild, name)
   setText(label && label.lastElementChild, next)
@@ -129,8 +134,9 @@ function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, late, comin
   element.style.setProperty("--y", `${beside.y}px`)
   element.style.setProperty("--half", `${halfHeight}px`)
   if (!isChosen) return
-  // the label goes below, as on hover, and above at the bottom of the map
-  element.dataset.low = String(middle.y + halfHeight + label.offsetHeight + 40 > map.getSize().y)
+  // the label goes below, as on hover, and above when the panel, a button or the map's end is there
+  const isLow = middle.y + halfHeight + label.offsetHeight + LOW_ROOM > map.getSize().y - coveredBelow(map)
+  element.dataset.low = String(isLow && middle.y - halfHeight - label.offsetHeight > LOW_ROOM)
   element.style.setProperty("--shift", `${shiftInside(map, middle.x, label.offsetWidth)}px`)
 }
 
@@ -141,15 +147,24 @@ function boxOnMap(map: L.Map, element: Element): L.Bounds {
 }
 
 /**
- * The minutes on the coming trains, soonest first: above, below or beside the train, where they
- * cover neither each other nor the chosen station. Without room they are left out: the panel has them all.
+ * The minutes on the coming trains, soonest first: above, below, beside or at a corner of the
+ * train, where they cover neither each other nor a coming train nor a name. Without room they are left out: the
+ * panel has them all.
  */
 function placeTags(map: L.Map, trains: Map<string, TrainMarker>, coming: ComingTrain[]) {
   if (coming.length === 0) return
   const frame = L.bounds([4, 4], map.getSize().subtract([4, 4]))
   const boxesOf = (selector: string) => [...map.getContainer().querySelectorAll(selector)].map((element) => boxOnMap(map, element))
-  const taken = boxesOf('.mf-metro-stop [data-selected="true"], .mf-train[data-chosen="true"] span')
-  const names = boxesOf('.mf-metro-stop b[data-shown="true"]') // these may be covered when there is no other room
+  const taken = [
+    ...boxesOf('.mf-metro-stop b[data-shown="true"], .mf-metro-stop [data-selected="true"], .mf-here b, .mf-train[data-chosen="true"] span, .leaflet-control'),
+    ...coming.flatMap(({ trainId }) => {
+      const entry = trains.get(trainId)
+      if (!entry) return []
+      const { middle, halfWidth, halfHeight } = trainOnMap(map, entry)
+      const half = L.point(halfWidth, halfHeight).multiplyBy(COMING_SCALE)
+      return L.bounds(middle.subtract(half), middle.add(half))
+    }),
+  ]
 
   for (const { trainId } of [...coming].sort((a, b) => a.time.localeCompare(b.time))) {
     const entry = trains.get(trainId)
@@ -159,13 +174,13 @@ function placeTags(map: L.Map, trains: Map<string, TrainMarker>, coming: ComingT
     const half = L.point(tag.offsetWidth / 2, tag.offsetHeight / 2)
     const x = halfWidth * COMING_SCALE + TAG_GAP + half.x
     const y = halfHeight * COMING_SCALE + TAG_GAP + half.y
-    const places = [L.point(0, -y), L.point(0, y), L.point(x, 0), L.point(-x, 0)]
+    const sides = [L.point(0, -y), L.point(0, y), L.point(x, 0), L.point(-x, 0)]
+    const places = [...sides, L.point(x, -y), L.point(x, y), L.point(-x, -y), L.point(-x, y)]
     // where it was a second ago comes first, so it doesn't hop about
     const before = Number(tag.dataset.place ?? 0)
     const boxAt = (index: number) => L.bounds(middle.add(places[index]).subtract(half), middle.add(places[index]).add(half))
-    const isFree = (index: number, others: L.Bounds[]) => frame.contains(boxAt(index)) && !others.some((other) => other.overlaps(boxAt(index)))
-    const order = [before, 0, 1, 2, 3]
-    const place = order.find((index) => isFree(index, [...taken, ...names])) ?? order.find((index) => isFree(index, taken))
+    const isFree = (index: number) => frame.contains(boxAt(index)) && !taken.some((other) => other.overlaps(boxAt(index)))
+    const place = [before, ...places.keys()].find(isFree)
     tag.dataset.hidden = String(place === undefined)
     if (place === undefined) continue
     tag.dataset.place = String(place)
@@ -287,8 +302,21 @@ export function MetroTrains({
 }
 
 /** Brings the chosen train back when it leaves the view, until the visitor moves the map. The + and - buttons don't count: then it stays in the middle. */
-export function FollowTrain({ trainsRef, trainId }: { trainsRef: RefObject<Map<string, TrainMarker>>; trainId: string | null }) {
+export function FollowTrain({
+  trainsRef,
+  trainId,
+  hasButton,
+}: {
+  trainsRef: RefObject<Map<string, TrainMarker>>
+  trainId: string | null
+  /** "Reset view" is there. */
+  hasButton: boolean
+}) {
   const map = useMap()
+  const below = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    below.current = hasButton ? BUTTON_ROOM : undefined
+  }, [hasButton])
 
   useEffect(() => {
     if (trainId === null) return
@@ -298,9 +326,9 @@ export function FollowTrain({ trainsRef, trainId }: { trainsRef: RefObject<Map<s
     const timer = window.setInterval(() => {
       const train = trainsRef.current.get(trainId)?.train
       if (!train) return
-      const room = L.bounds([EDGE, EDGE], map.getSize().subtract([EDGE, EDGE]))
-      if (room.contains(map.latLngToContainerPoint([train.lat, train.lon]))) return
-      map.panTo([train.lat, train.lon], { animate: !isCalm, duration: 0.6 })
+      const room = openPart(map, EDGE, below.current)
+      const at = map.latLngToContainerPoint([train.lat, train.lon])
+      if (!room.contains(at)) map.panBy(at.subtract(room.getCenter()), { animate: !isCalm, duration: 0.6 })
     }, FOLLOW_MS)
 
     const stop = () => window.clearInterval(timer)

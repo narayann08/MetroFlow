@@ -36,17 +36,18 @@ export interface ComingTrain {
   time: string
 }
 
-const MetroMapInner = dynamic(() => import("./metro-map-inner"), {
-  ssr: false,
-  loading: () => <div className="h-full w-full animate-pulse bg-muted motion-reduce:animate-none" aria-label="Loading the map" />,
-})
+function MapLoading() {
+  return <div role="status" aria-label={useText().loadingMap} className="h-full w-full animate-pulse bg-muted motion-reduce:animate-none" />
+}
+
+const MetroMapInner = dynamic(() => import("./metro-map-inner"), { ssr: false, loading: MapLoading })
 
 export function MetroMap(props: MetroMapProps) {
   const text = useText()
   return (
     // `relative z-0` keeps Leaflet's high z-index panes below the header
     <div className="relative z-0 h-full w-full" role="region" aria-label={text.map}>
-      <PanelErrorBoundary title="The metro map could not load">
+      <PanelErrorBoundary title={text.mapFailed} text={text.mapFailedText} tryAgain={text.tryAgain}>
         <MetroMapInner {...props} />
       </PanelErrorBoundary>
     </div>

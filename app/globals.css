@@ -11,7 +11,6 @@
 
 :root {
   --ink: #0f2f38; /* petrol: the header, the boards that belong to no line, text */
-  --background: #edf2f1;
   --foreground: var(--ink);
   --soft: #3d565d; /* secondary text */
   --muted-foreground: #546b72; /* captions, ~5:1 on the page */
@@ -25,6 +24,7 @@
   --warning: #8a4b00;
   --border: rgb(15 47 56 / 0.12);
   --border-strong: rgb(15 47 56 / 0.24);
+  --field-edge: rgb(15 47 56 / 0.5); /* 3:1 on white: a field is nothing but its edge */
   --shadow-float: 0 2px 6px rgb(15 47 56 / 0.12), 0 16px 32px -12px rgb(15 47 56 / 0.28);
 
   --on-ink: #ffffff;
@@ -64,7 +64,6 @@
 @theme inline {
   --font-sans: var(--font-anek-gujarati), var(--font-anek), ui-sans-serif, system-ui, sans-serif;
 
-  --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-ink: var(--ink);
   --color-on-ink-soft: var(--on-ink-soft);
@@ -77,6 +76,9 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-ring: var(--accent);
+
+  /* In pixels like the text, so that both grow together when someone zooms in. */
+  --spacing: 4px;
 
   /* Seven sizes of text: notes, captions, text, names and figures, headings, answers, station names. */
   --text-xs: 13px;
@@ -110,6 +112,15 @@
   html {
     color-scheme: light;
     -webkit-text-size-adjust: 100%;
+    /* what the page scrolls to stays clear of the header and of the menu at the lower edge */
+    scroll-padding: calc(var(--header) + 8px) 0 calc(var(--menu) + 8px);
+  }
+  /* A phone held sideways has its camera at one side. The petrol of the header reaches under it. */
+  body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  body header {
+    box-shadow: -60px 0 var(--ink), 60px 0 var(--ink);
   }
   @media (prefers-reduced-motion: no-preference) {
     html {
@@ -144,8 +155,22 @@
 
 @layer components {
   /* The page has something to read first, an address or a language: lib/first-paint.ts. */
-  [data-linked] .metro-start {
+  :is([data-linked], [data-translated]) .metro-start,
+  [data-linked] .nav-ride,
+  [data-translated] :is(.languages, .metro-sources) {
     visibility: hidden;
+  }
+  [data-translated] .nav-stop {
+    color: transparent;
+  }
+  @media not ((min-width: 1024px) or ((min-width: 640px) and (orientation: landscape))) {
+    [data-linked="no-map"] [data-panel] + div {
+      display: none;
+    }
+    /* The panel comes before the map in the page file. Drawn alone for a moment, it leaves the room for it. */
+    :root:not([data-linked="no-map"]) [data-panel]:not(:has(+ div)) {
+      margin-top: calc(max(40svh, 230px) - 16px);
+    }
   }
   /* Figures that change: tabular digits, so numbers don't jitter as they update. */
   .readout {
@@ -157,6 +182,9 @@
     font-stretch: 108%;
     letter-spacing: -0.012em;
     line-height: 1.12;
+  }
+  .sign:lang(hi) {
+    line-height: 1.35; /* its vowel signs stand above and below the letters */
   }
   /* Every icon: one size, and the line of its set. */
   .lucide {
@@ -264,7 +292,7 @@
   .field {
     height: 48px;
     width: 100%;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--field-edge);
     border-radius: var(--radius-md);
     background: var(--card);
     padding: 3px 12px 0;
@@ -276,7 +304,7 @@
     color: var(--muted-foreground);
   }
   .field:hover {
-    border-color: color-mix(in srgb, var(--foreground) 25%, transparent);
+    border-color: var(--ink);
   }
   .field:focus-visible {
     outline: 2px solid var(--accent);
@@ -296,13 +324,6 @@
   .link:hover {
     color: var(--accent);
     text-decoration-color: var(--accent);
-  }
-}
-
-@utility scrollbar-none {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
   }
 }
 
@@ -400,9 +421,13 @@
   box-shadow: 0 0 0 1px var(--ink);
 }
 .train {
-  --train: 27px;
-  --train-width: 11px;
   translate: -50% -50%;
+}
+/* Where many run on a short line, a train is small and has no room for its cars: dark, with its front in colour. */
+.strip[data-one-way="false"] .train,
+.mf-metro-map[data-size="tiny"] .mf-train i {
+  border-width: 1px;
+  background: linear-gradient(90deg, var(--ink) 55%, var(--c) 0);
 }
 /* It rides at the right end of a box as long as its track. The box waits left of the track, where
    it can't make the page wider, and slides in by as much of its own length as the train has gone.
@@ -520,22 +545,23 @@
 }
 .strip .train[data-pressable="true"]::after {
   position: absolute;
-  inset: -5px -3px -3px;
+  inset: -6px -4px -4px;
   content: "";
 }
 .strip .train[data-pressable="true"]:hover {
   scale: 1.2;
 }
 
+/* To the right above the line, to the left below it: they run on the left, as on the map. On the
+   narrowest phone the next train is 19 px behind at the busiest hour. */
 .strip .train {
+  --train: 16px;
+  --train-width: 8px;
+  top: -8px;
   left: 100%;
 }
-/* to the right above the line, to the left below it: they run on the left, as on the map */
-.strip .train {
-  top: -7px;
-}
 .strip .train[data-back="true"] {
-  top: calc(100% + 7px);
+  top: calc(100% + 8px);
   rotate: 180deg;
 }
 .strip[data-one-way="true"] {
@@ -546,6 +572,7 @@
   --train: 38px;
   --train-width: 16px;
   top: 50%;
+  translate: calc(var(--place) * -100%) -50%; /* at the first stop it begins there, at the last it ends there */
 }
 
 /* ---- The band of a line through a station (components/metro/station-sign.tsx): its name in the
@@ -585,6 +612,17 @@
 .band button:hover span {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Two long names and the line between them, on the narrowest phones. */
+@media (max-width: 339px) {
+  .band {
+    gap: 4px;
+  }
+  .band button {
+    gap: 0;
+    font-size: 14px;
+  }
 }
 
 /* ---- The way of a train between two stops (components/metro/train-panel.tsx) ---- */
@@ -658,9 +696,17 @@
 
 /* ---- Map: the streets in the site's own colours, with a clear river ----
    The filter is drawn in components/metro/metro-map-inner.tsx. */
-.leaflet-container {
+/* .mf-metro-map in front: leaflet.css loads after this file and has a grey of its own */
+.mf-metro-map .leaflet-container {
   background: #dfe8e5;
   font-family: var(--font-sans);
+}
+/* The map's credit stands above the corners of the panel, which lie over the lower edge on an upright phone. */
+.leaflet-container .leaflet-bottom {
+  bottom: 16px;
+  @variant beside {
+    bottom: 0;
+  }
 }
 .mf-tiles {
   filter: url("#map-colours");
@@ -689,6 +735,21 @@
 .leaflet-container .leaflet-bar a:hover {
   background: var(--muted);
 }
+/* What has the keyboard: the ring is inside, because the bar cuts off what is outside. */
+.leaflet-container .leaflet-bar a:focus-visible {
+  outline-offset: -3px;
+}
+.leaflet-container:focus-visible {
+  outline: none;
+}
+.mf-metro-map:has(> .leaflet-container:focus-visible)::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1001;
+  border: 3px solid var(--accent);
+  pointer-events: none;
+  content: "";
+}
 @media (pointer: coarse) {
   .leaflet-container.leaflet-touch .leaflet-bar a {
     width: 44px;
@@ -696,6 +757,7 @@
     line-height: 44px;
   }
 }
+
 /* The map: every line in its own colour, with a white edge so the yellow one stands
    out from the grey streets. data-size steps up with the zoom, data-trip fades all but the trip.
    The sizes of the trains come from components/metro/metro-map-sizes.ts. */
@@ -747,7 +809,7 @@
 .mf-metro-stop {
   border-radius: 9999px;
 }
-.mf-metro-stop i {
+:is(.mf-metro-stop, .mf-chosen) i {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -759,7 +821,7 @@
   background: #ffffff;
   transition: scale 150ms var(--ease-out), opacity 200ms var(--ease-out);
 }
-.mf-metro-stop i[data-change="true"] {
+:is(.mf-metro-stop, .mf-chosen) i[data-change="true"] {
   width: var(--change);
   height: var(--change);
   border-width: calc(var(--ring) + 1px);
@@ -770,7 +832,7 @@
 .mf-metro-stop i[data-faded="true"] {
   opacity: 0.4;
 }
-.mf-metro-stop i[data-selected="true"] {
+:is(.mf-metro-stop, .mf-chosen) i[data-selected="true"] {
   scale: 1.2;
   box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 4px var(--foreground);
 }
@@ -800,6 +862,14 @@
 }
 .mf-metro-stop:is(:hover, :focus-visible) b[data-shown="false"] {
   display: block;
+}
+/* While the map zooms the names wait: which ones fit is only known at the new zoom. */
+.mf-metro-stop b {
+  transition: opacity 120ms 60ms;
+}
+.leaflet-zoom-anim .mf-metro-stop b:not([data-selected="true"]) {
+  opacity: 0;
+  transition: none;
 }
 @media (hover: none) {
   /* a phone keeps the last tapped station "hovered", also when the tap was for a train */
@@ -959,6 +1029,13 @@
 
 /* ---- Motion: one curve, short durations, only where something changes ---- */
 
+/* While the list of a search is open on a phone: enough room below for its field to get to the top. */
+@media (pointer: coarse) {
+  [data-panel]:has([role="combobox"][aria-expanded="true"]) {
+    padding-bottom: 60svh;
+  }
+}
+
 /* Lists, and what comes up over the map. */
 @keyframes pop-in {
   from {
@@ -984,5 +1061,40 @@
   .animate-pop,
   .animate-fade {
     animation: none;
+  }
+}
+
+/* ---- Printed, or saved as a PDF: a station or a trip without what is only there to be pressed ---- */
+@media print {
+  * {
+    print-color-adjust: exact;
+  }
+  .main-nav,
+  .languages,
+  .metro-start,
+  [data-panel] + div {
+    display: none;
+  }
+  header {
+    position: static !important; /* on every sheet it would lie over the text */
+  }
+  [data-panel] {
+    margin-top: 0 !important; /* no map to lie over */
+    overflow: visible;
+    padding-bottom: 0;
+  }
+}
+
+/* ---- A device with its own few colours (Windows contrast themes) paints over ours. What is said by colour alone keeps it. ---- */
+@media (forced-colors: active) {
+  :is(.strip, .trip-bar, .board-line, .train, .mf-metro-map, .band, [aria-checked="true"], [aria-pressed="true"], [role="option"][aria-selected="true"]) {
+    forced-color-adjust: none;
+  }
+  :is(.trip-train[aria-pressed="true"], [role="option"][aria-selected="true"]) {
+    color: var(--foreground);
+  }
+  .languages [aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
   }
 }

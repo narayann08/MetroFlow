@@ -14,13 +14,15 @@
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
 import { LocateFixed } from "lucide-react"
-import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react"
-import { AttributionControl, MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { AttributionControl, MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents, ZoomControl } from "react-leaflet"
+import { lineBetween } from "@/components/metro/line-mark"
 import { TrainLabel } from "@/components/metro/metro-map-label"
 import type { ComingTrain, MetroMapProps } from "@/components/metro/metro-map"
 import { placeNames, type Named, type NamePlace } from "@/components/metro/metro-map-names"
 import { meantBy, watchFinger } from "@/components/metro/metro-map-pointer"
 import { sizeAt, sizeStyle, trainRoom, type Size } from "@/components/metro/metro-map-sizes"
+import { coveredBelow, openPart, PLACE_FRAME, PLACE_ROOM, roomFor, whenStill, type Padding } from "@/components/metro/metro-map-view"
 import { FollowTrain, MetroTrains, type TrainMarker, type TripPart } from "@/components/metro/metro-map-trains"
 import { WheelZoomAfterClick } from "@/components/metro/wheel-zoom-after-click"
 import { useText } from "@/hooks/use-text"
@@ -39,33 +41,26 @@ const LINE_ENDS = new Set(LINE_IDS.flatMap((id) => [lineStations[id][0], lineSta
 const MAIN_STATIONS = [...STATIONS.filter((station) => station.isInterchange), ...STATIONS.filter((station) => !station.isInterchange && LINE_ENDS.has(station.id))]
 const NETWORK = L.latLngBounds([...TRACKS.flatMap(({ path }) => path), ...STATIONS.map((station) => station.coordinates)])
 
-const NAMES_ZOOM = 12.25 // one press of + from the whole network: every name that fits is shown
+const isWide = () => window.matchMedia("(min-width: 1024px)").matches
+/** One or two presses of + from the whole network: from here on every name that fits is shown. */
+const namesZoom = () => (isWide() ? 12.25 : 11.75)
 /** Room around the network for the names at its edges, and for the buttons and the map's credit at the bottom. */
 const SIDE_ROOM = 48
-const networkFrame = (): L.FitBoundsOptions => ({
+const networkFrame = (): Padding => ({
   // on a phone, also one held sideways, the number of trains lies across the top
-  paddingTopLeft: [SIDE_ROOM, window.matchMedia("(min-width: 1024px)").matches ? 28 : 52],
+  paddingTopLeft: [SIDE_ROOM, isWide() ? 28 : 52],
   paddingBottomRight: [SIDE_ROOM, 44],
 })
-const BUTTONS_ROOM = 72 // the + and - at the left: a trip starts beside them, not under them
-const TRIP_FRAME: L.FitBoundsOptions = { paddingTopLeft: [BUTTONS_ROOM, 60], paddingBottomRight: [SIDE_ROOM, 60], maxZoom: 15 }
-const PLACE_FRAME: L.FitBoundsOptions = { padding: [72, 72], maxZoom: 14.5 }
-const EDGE_ROOM: L.PointExpression = [56, 56] // a chosen station closer to the edge than this is moved in
+/** A trip starts beside the + and -, not under them. */
+const TRIP_FRAME: Padding = { paddingTopLeft: [72, 60], paddingBottomRight: [SIDE_ROOM, 60] }
+const TRIP_ZOOM = 15
+const PLACE_ZOOM = 14.5
+const EDGE_ROOM = 56 // a chosen station closer to the edge than this is moved in
+const EDGE = 16 // and one closer than this to the panel over the map
 const MAX_ZOOM = 16 // closer up, our lines lie beside the track on the map
 
 const ALL_PATHS = TRACKS.map(({ path }) => path)
 const PATH_ENDS = ALL_PATHS.flatMap((path) => [path[0], path[path.length - 1]])
-
-const TOP_ROOM = 8 // above the highest station, up to the number of trains
-const COUNT_ROOM = 48 // and that lies in this much of the map
-const EDGE = 16 // a name ends this far from the side of the map
-/** Where the names may go: to the edges of the map when it shows the network or a trip, which may be much smaller than the map. */
-function roomFor(map: L.Map, zoom: number, shown: L.LatLngBounds, left: number): L.Bounds {
-  const [from, to] = [map.project(shown.getNorthWest(), zoom), map.project(shown.getSouthEast(), zoom)]
-  const spare = map.getSize().subtract(to.subtract(from)).divideBy(2)
-  const beside = spare.x - EDGE
-  return L.bounds(from.subtract([Math.max(left, beside), Math.max(TOP_ROOM, spare.y - COUNT_ROOM)]), to.add([Math.max(SIDE_ROOM, beside), SIDE_ROOM]))
-}
 
 /** Pixels from the middle of a station to its name. */
 const nameGap = ({ id }: Named, size: Size) => (size === "tiny" ? 7 : size === "far" ? 9 : 12) + (stationsById[id]?.isInterchange ? 3 : 0)
@@ -98,7 +93,7 @@ function keyToTrip(key: string): Trip | null {
   for (const stops of legs) {
     for (let i = 1; i < stops.length; i++) {
       const [from, to] = [stops[i - 1], stops[i]]
-      const line = to.lines.find((id) => from.lines.includes(id)) ?? to.lines[0]
+      const line = lineBetween(from, to)
       const run = runs[runs.length - 1]
       if (run?.line === line) run.ids.push(to.id)
       else runs.push({ line, ids: [from.id, to.id] })
@@ -117,9 +112,10 @@ function keyToTrip(key: string): Trip | null {
 const nameStyle = ({ x, y, growX, growY }: NamePlace, middle: string) =>
   `left:calc(${middle} + ${x}px);top:calc(${middle} + ${y}px);translate:${(growX - 1) * 50}% ${(growY - 1) * 50}%`
 
+const ringOf = (station: Station) => (station.isInterchange ? "var(--foreground)" : LINES[station.lines[0]].color)
+
 function stationIcon(station: Station, text: Text, place: NamePlace | null, size: Size, isSelected: boolean, isFaded: boolean): L.DivIcon {
-  const hit = size === "far" || size === "tiny" ? 20 : 30 // far out, a bigger one would lie over its neighbours
-  const ring = station.isInterchange ? "var(--foreground)" : LINES[station.lines[0]].color
+  const hit = size === "tiny" ? 10 : size === "far" ? 20 : 30 // far out, a bigger one would lie over its neighbours
   const name = escapeHtml(text.name(station))
   const lines = station.lines.map((line) => text.lines[line]).join(` ${text.and} `)
   return L.divIcon({
@@ -127,7 +123,7 @@ function stationIcon(station: Station, text: Text, place: NamePlace | null, size
     iconSize: [hit, hit],
     // Leaflet makes the marker a button; the last part is its name for screen readers
     html:
-      `<i style="--c:${ring}" data-change="${!!station.isInterchange}" data-selected="${isSelected}" data-faded="${isFaded}"></i>` +
+      `<i style="--c:${ringOf(station)}" data-change="${!!station.isInterchange}" data-selected="${isSelected}" data-faded="${isFaded}"></i>` +
       `<b ${place ? `style="${nameStyle(place, "50%")}"` : ""} data-shown="${!!place}" data-main="${!!station.isInterchange}" data-selected="${isSelected}" aria-hidden="true">${name}</b>` +
       `<span class="sr-only">${name}, ${lines}</span>`,
   })
@@ -213,24 +209,28 @@ function Stations({
   const places = useMemo(() => {
     const named = (station: Station): Named => ({ ...station, name: text.name(station) })
     const selected = STATIONS.filter((station) => station.id === selectedId)
+    const searched = spots.find(({ id }) => id === "place")
     return placeNames({
       map,
       zoom,
       // on a trip only its own stations are named: always where it starts, where to change and where it ends
       always: [...[...selected, ...(trip?.main ?? [])].map(named), ...spots],
       main: trip ? [] : MAIN_STATIONS.map(named),
-      ifRoom: zoom >= NAMES_ZOOM ? (trip?.stops ?? STATIONS).map(named) : [],
+      ifRoom: zoom >= namesZoom() ? (trip?.stops ?? STATIONS).map(named) : [],
       gap: (station) => nameGap(station, size) + (station.id === selectedId || spots.includes(station) ? 5 : 0),
-      padding: ({ id }) => (id === selectedId ? 7 : 0),
+      isLabel: ({ id }) => id === selectedId,
       around: [...STATIONS, ...spots],
       paths: trip ? trip.parts.map(({ track }) => track) : ALL_PATHS, // on a trip, a faded line may lie under a name
+      tracks: ALL_PATHS, // but its trains run over it all the same
       ends: PATH_ENDS,
       trainRoom: trainRoom(size),
-      frame: trip ? roomFor(map, zoom, trip.bounds, BUTTONS_ROOM - SIDE_ROOM) : roomFor(map, zoom, NETWORK, SIDE_ROOM),
+      room: trip ? roomFor(map, zoom, trip.bounds, TRIP_FRAME) : roomFor(map, zoom, NETWORK, networkFrame()),
+      // the map goes in to a searched place and its station: their names have to fit there
+      alwaysRoom: searched && !trip ? roomFor(map, zoom, L.latLngBounds([searched, ...selected].map(({ coordinates }) => coordinates)), PLACE_FRAME) : null,
     })
   }, [map, zoom, size, trip, spots, selectedId, text])
 
-  // the chosen station's name once more, above the trains, so that none covers it
+  // the chosen station's ring and name once more, above the trains, so that none covers it
   const chosen = selectedId ? stationsById[selectedId] : null
   const chosenPlace = chosen && places.get(chosen.id)
   const chosenIcon = useMemo(
@@ -240,7 +240,7 @@ function Stations({
       L.divIcon({
         className: "mf-chosen",
         iconSize: [0, 0],
-        html: `<b style="${nameStyle(chosenPlace, "0px")}" data-main="${!!chosen.isInterchange}" aria-hidden="true">${escapeHtml(text.name(chosen))}</b>`,
+        html: `<i data-change="${!!chosen.isInterchange}" data-selected="true" style="--c:${ringOf(chosen)}"></i><b style="${nameStyle(chosenPlace, "0px")}" data-main="${!!chosen.isInterchange}" aria-hidden="true">${escapeHtml(text.name(chosen))}</b>`,
       }),
     [chosen, chosenPlace, text],
   )
@@ -292,12 +292,18 @@ function Taps({
 
 const canGlide = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-const bringIn = (map: L.Map, at: L.LatLngExpression) => map.panInside(at, { padding: EDGE_ROOM, animate: canGlide() })
+/** Moves a point that is outside, or too close to an edge, into the part of the map that can be seen. */
+function bringIn(map: L.Map, at: L.LatLngExpression) {
+  const { min, max } = openPart(map, EDGE_ROOM)
+  if (!min || !max) return
+  map.panInside(at, { paddingTopLeft: [min.x, min.y], paddingBottomRight: map.getSize().subtract(max), animate: canGlide() })
+}
 
 /**
  * What the map shows: the whole network, or the trip. It frames it again when the trip
  * changes, on "Reset view", and when the map's own size changes, unless the visitor moved it.
- * A searched place counts as such a move: the map goes in to the place and its station.
+ * A searched place counts as such a move: the map goes in to the place and its station. A chosen
+ * station that is brought into view does not: once none is chosen any more, the map goes back.
  */
 function Framing({
   trip,
@@ -314,10 +320,18 @@ function Framing({
 }) {
   const isOwnMove = useRef(false)
   const isMoved = useRef(false)
+  const isZooming = useRef(false)
   const isFirst = useRef(true)
-  const panned = useRef(selectedId)
+  /** A chosen station was out of sight, so the map isn't where frame() put it. */
+  const isBroughtIn = useRef(false)
 
   const map = useMapEvents({
+    zoomstart: () => {
+      isZooming.current = true
+    },
+    zoomend: () => {
+      isZooming.current = false
+    },
     moveend: () => {
       if (isOwnMove.current) {
         isOwnMove.current = false
@@ -328,55 +342,90 @@ function Framing({
     },
   })
 
-  useEffect(() => {
-    const frame = (animate: boolean) => {
+  const frame = useCallback(
+    (animate: boolean) => {
+      map.stop()
       isOwnMove.current = true
       isMoved.current = false
+      isBroughtIn.current = false
       onMovedChange(false)
-      if (trip) map.fitBounds(trip.bounds, { ...TRIP_FRAME, animate })
+      if (trip) map.fitBounds(trip.bounds, { ...TRIP_FRAME, maxZoom: TRIP_ZOOM, animate })
       else map.fitBounds(NETWORK, { ...networkFrame(), animate })
-    }
-    // the map opens in place; only a later change glides there
-    frame(!isFirst.current && canGlide())
+    },
+    [map, trip, onMovedChange],
+  )
+
+  useEffect(() => {
+    // the map opens in place; only a later change glides there. Leaflet takes no other view while it zooms.
+    const frameNow = () => frame(false)
+    if (isZooming.current) map.once("moveend", frameNow)
+    else frame(!isFirst.current && canGlide())
     isFirst.current = false
 
     // Leaflet only watches the window, but the page can also change the map's size
     const observer = new ResizeObserver(() => {
       const { clientWidth, clientHeight } = map.getContainer()
-      // no size at all: on a phone the guide hides the map
-      if (clientWidth === 0 || map.getSize().equals([clientWidth, clientHeight])) return
+      // no room for the network: on a phone the guide hides the map
+      if (clientWidth <= 2 * SIDE_ROOM || map.getSize().equals([clientWidth, clientHeight])) return
       isOwnMove.current = true
       map.invalidateSize({ animate: false })
       isOwnMove.current = false
       if (!isMoved.current) frame(false)
     })
     observer.observe(map.getContainer())
-    return () => observer.disconnect()
-  }, [map, trip, resetToken, onMovedChange])
+    return () => {
+      map.off("moveend", frameNow)
+      observer.disconnect()
+    }
+  }, [map, frame, resetToken])
 
-  // Once the visitor has moved the map, a station chosen in the page's own list may be outside the
-  // view, and so may one that the keyboard gets to. Until then all of them are in sight.
-  useEffect(() => {
-    if (panned.current === selectedId) return
-    panned.current = selectedId
-    const station = selectedId ? stationsById[selectedId] : undefined
-    if (station && isMoved.current) bringIn(map, station.coordinates)
-  }, [map, selectedId])
-
-  // the station beside the place is the chosen one
+  // A chosen station may be outside the view once the visitor has moved the map, and on an upright
+  // phone the panel slides over it. The station beside a searched place is the chosen one: then both.
   useEffect(() => {
     const station = selectedId ? stationsById[selectedId] : undefined
-    if (!place || !station) return
-    map.invalidateSize({ animate: false }) // on a phone the map may have been hidden until now
-    isOwnMove.current = false
-    map.fitBounds(L.latLngBounds([[place.lat, place.lon], station.coordinates]), { ...PLACE_FRAME, animate: canGlide() })
+    if (!station) return
+    const show = () => {
+      // Leaflet takes no other view while it zooms
+      if (isZooming.current) return void map.once("moveend", show)
+      if (place) {
+        map.invalidateSize({ animate: false }) // on a phone the map may have been hidden until now
+        isOwnMove.current = false
+        const { min, max } = openPart(map, PLACE_ROOM, PLACE_ROOM)
+        if (!min || !max) return
+        const bounds = L.latLngBounds([[place.lat, place.lon], station.coordinates])
+        map.fitBounds(bounds, { paddingTopLeft: [min.x, min.y], paddingBottomRight: map.getSize().subtract(max), maxZoom: PLACE_ZOOM, animate: canGlide() })
+        return
+      }
+      const { y } = map.latLngToContainerPoint(station.coordinates)
+      const isAsFramed = !isMoved.current && !isBroughtIn.current
+      if (isAsFramed && y < map.getSize().y - coveredBelow(map) - EDGE) return
+      const onMove = () => {
+        isOwnMove.current = !isMoved.current
+        isBroughtIn.current = !isMoved.current
+      }
+      map.once("movestart", onMove) // at once, or not at all when it is in sight
+      bringIn(map, station.coordinates)
+      map.off("movestart", onMove)
+    }
+    const stop = whenStill(map, show)
+    return () => {
+      stop()
+      map.off("moveend", show)
+    }
   }, [map, place, selectedId])
+
+  useEffect(() => {
+    if (!selectedId && isBroughtIn.current && !isMoved.current) frame(canGlide())
+  }, [selectedId, frame])
 
   useEffect(() => {
     const container = map.getContainer()
     const onFocus = ({ target }: FocusEvent) => {
-      if (!isMoved.current || !(target instanceof HTMLElement) || !target.matches(".leaflet-marker-icon:focus-visible")) return
-      bringIn(map, map.layerPointToLatLng(L.DomUtil.getPosition(target)))
+      if (!(target instanceof HTMLElement) || !target.matches(":focus-visible")) return
+      window.scrollTo({ top: 0 }) // on an upright phone the panel may lie over the map
+      if (!target.matches(".leaflet-marker-icon")) return
+      const at = map.layerPointToLatLng(L.DomUtil.getPosition(target))
+      if (isMoved.current || !map.getBounds().contains(at)) bringIn(map, at)
     }
     container.addEventListener("focusin", onFocus)
     return () => container.removeEventListener("focusin", onFocus)
@@ -385,9 +434,33 @@ function Framing({
   return null
 }
 
+/** Leaflet makes + and - out of links, and calls them buttons. The space bar presses a button, but not a link. */
+function SpaceBar() {
+  const map = useMap()
+  useEffect(() => {
+    const container = map.getContainer()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== " " || !(event.target instanceof HTMLElement) || !event.target.matches(".leaflet-bar a")) return
+      event.preventDefault() // it scrolls the page otherwise
+      event.target.click()
+    }
+    container.addEventListener("keydown", onKeyDown)
+    return () => container.removeEventListener("keydown", onKeyDown)
+  }, [map])
+  return null
+}
+
+/** Tells the zoom, also the one the map opened at. It listens all the time: with useMapEvents it would miss a trip that is framed while React draws it. */
 function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
-  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) })
-  useEffect(() => onZoom(map.getZoom()), [map, onZoom]) // the zoom it opened at
+  const map = useMap()
+  useEffect(() => {
+    const tell = () => onZoom(map.getZoom())
+    tell()
+    map.on("zoomend", tell)
+    return () => {
+      map.off("zoomend", tell)
+    }
+  }, [map, onZoom])
   return null
 }
 
@@ -449,13 +522,15 @@ export default function MetroMapInner({
         bounds={NETWORK}
         boundsOptions={networkFrame()}
         zoomSnap={0.25}
-        minZoom={9}
+        minZoom={isWide() ? 10 : 9}
         maxZoom={MAX_ZOOM}
         scrollWheelZoom={false}
         // one finger scrolls the page past the map; two fingers move and zoom it
         dragging={!window.matchMedia("(pointer: coarse)").matches}
         trackResize={false} // see Framing
         attributionControl={false}
+        zoomControl={false}
+        zoomAnimation={canGlide()}
         className="h-full w-full"
       >
         <TileLayer
@@ -464,7 +539,9 @@ export default function MetroMapInner({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         <AttributionControl prefix={false} />
+        <ZoomControl key={text.language} zoomInTitle={text.zoomIn} zoomOutTitle={text.zoomOut} />
         <WheelZoomAfterClick />
+        <SpaceBar />
         {/* every white edge first, so no line's edge cuts through another line */}
         {TRACKS.map(({ id, path }) => (
           <Polyline key={`${id}-edge`} positions={path} className="mf-rail-edge" interactive={false} />
@@ -482,7 +559,7 @@ export default function MetroMapInner({
         <ZoomWatcher onZoom={setZoom} />
         <Stations zoom={zoom} trip={trip} spots={spots} selectedId={selectedId} onSelect={onSelect} />
         <MetroTrains trainsRef={trainsRef} tripParts={parts} trainId={trainId} late={late} coming={coming} onCount={setTrainCount} />
-        <FollowTrain trainsRef={trainsRef} trainId={trainId} />
+        <FollowTrain trainsRef={trainsRef} trainId={trainId} hasButton={isMoved} />
         <TrainLabel trainsRef={trainsRef} trainId={trainId} />
         <Taps trainsRef={trainsRef} onSelect={onSelect} onSelectTrain={onSelectTrain} />
       </MapContainer>
@@ -494,7 +571,11 @@ export default function MetroMapInner({
       {isMoved && (
         <button
           type="button"
-          onClick={() => setResetToken((token) => token + 1)}
+          onClick={(event) => {
+            setResetToken((token) => token + 1)
+            // the button is gone then: the keyboard goes on from the map
+            event.currentTarget.parentElement?.querySelector<HTMLElement>(".leaflet-container")?.focus({ preventScroll: true })
+          }}
           className={cn(MAP_BUTTON, "animate-pop absolute right-3 bottom-8 z-[1000]")}
         >
           <LocateFixed className="-mt-[3px]" aria-hidden />
