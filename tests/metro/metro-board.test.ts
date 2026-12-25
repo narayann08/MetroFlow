@@ -4,6 +4,7 @@
  */
 
 import { expect, test } from "vitest"
+import { addMinutes } from "../../lib/format"
 import { stationBoard, type BoardRow } from "../../lib/metro-board"
 import { minuteAt } from "../../lib/metro-trip"
 import { stations } from "../../lib/metro/metroData"
@@ -81,11 +82,11 @@ test("at GNLU the few trains to GIFT City stand on their own, hours apart", () =
 })
 
 test("after its last train a row has the next day's first one, and the other rows go on", () => {
-  const rows = board("old_high_court", "23:21")
+  const rows = board("old_high_court", "23:22")
   expect(rowOf(rows, "blue", "Vastral Gam")).toMatchObject({ next: ["06:35"], every: null, isNextDay: true, last: null, isAbout: true })
   expect(rowOf(rows, "red", "APMC")).toMatchObject({ next: ["06:36"], isNextDay: true, last: null })
   expect(rowOf(rows, "red", "Koteshwar Road")).toMatchObject({ next: ["23:24"], isNextDay: false, last: "23:24" })
-  expect(rowOf(rows, "blue", "Thaltej Gam")).toMatchObject({ next: ["23:31"], every: "20", last: "23:31" })
+  expect(rowOf(rows, "blue", "Thaltej Gam")).toMatchObject({ next: ["23:31"], every: null, last: "23:31" }) // no train comes after it
 })
 
 test("each train of a row says where it ends", () => {
@@ -126,7 +127,7 @@ test("every row of every station is right at any time of day", () => {
             row.next.length <= (row.isNextDay ? 1 : 3) &&
             isTrainOf(row, id) &&
             row.isNextDay === (row.last === null) &&
-            (row.isNextDay || row.next.every((next, index) => next > (index === 0 ? time : row.next[index - 1]))) &&
+            (row.isNextDay || row.next.every((next, index) => (index === 0 ? next >= time : next > row.next[index - 1]))) &&
             (row.last === null || row.next.every((next) => next <= row.last!))
           if (!isRight) wrong.push(`${id} ${date} ${time} ${JSON.stringify(row)}`)
         }
@@ -144,7 +145,7 @@ test("no train in the timetable is missing from the boards or made up", () => {
       const row = rowOf(board("raysan", time), "green", towards)
       if (row.isNextDay) return all
       all.push(row.next[0])
-      time = row.next[0]
+      time = addMinutes(row.next[0], 1)
     }
   }
   const stops = trainSchedules.flatMap((train) => {

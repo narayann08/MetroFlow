@@ -28,6 +28,9 @@ export const capital = (text: string) => text.charAt(0).toUpperCase() + text.sli
 /** 15 -> "₹15", 13.5 -> "₹13.50". */
 export const rupees = (amount: number) => `₹${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
 
+/** GMRC takes 10% off a fare that is paid with a National Common Mobility Card. */
+export const withCard = (fare: number) => fare * 0.9
+
 /** Makes a text safe inside HTML we write ourselves (Leaflet's markers). React does this by itself. */
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -39,8 +42,8 @@ export function minutesUntil(time: string, now: string): number {
   return minutes(time) - minutes(now)
 }
 
+/** Minutes from midnight as a time: 1085 -> "18:05". */
+export const toTime = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+
 /** "10:58" + 5 -> "11:03". It stays on the same day: "23:59" is the latest. */
-export function addMinutes(time: string, minutes: number): string {
-  const at = Math.max(0, Math.min(minutesUntil(time, "00:00") + minutes, 23 * 60 + 59))
-  return `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`
-}
+export const addMinutes = (time: string, minutes: number) => toTime(Math.max(0, Math.min(minutesUntil(time, "00:00") + minutes, 23 * 60 + 59)))

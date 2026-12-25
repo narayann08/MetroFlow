@@ -5,6 +5,7 @@
 
 import { expect, test } from "vitest"
 import { DAY_KINDS, type DayKind } from "../../lib/guide"
+import { addMinutes } from "../../lib/format"
 import { stationBoard } from "../../lib/metro-board"
 import { dayTimetable } from "../../lib/metro-timetable"
 import { stations } from "../../lib/metro/metroData"
@@ -35,7 +36,7 @@ test("every train of the day is there, in order and under its own hour", () => {
     const row = stationBoard("paldi", DATES["Mon-Fri"], now).find(({ nextStop }) => nextStop === "gandhigram")!
     if (row.isNextDay) break
     seen.push(row.next[0])
-    now = row.next[0]
+    now = addMinutes(row.next[0], 1)
   }
   expect(times).toEqual(seen)
 })

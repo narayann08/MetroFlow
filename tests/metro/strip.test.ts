@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest"
 import { stationBoard } from "../../lib/metro-board"
 import { LINE_IDS } from "../../lib/metro-lines"
-import { approachTo, trainsOnStrip } from "../../lib/metro-strip"
+import { approachTo, beforeStart, trainsOnStrip } from "../../lib/metro-strip"
 import { trainsAt } from "../../lib/metro-trains"
 import { lineStations } from "../../lib/metro/segmentTimings"
 
@@ -47,5 +47,20 @@ describe("the next train on its way to a station", () => {
     const [first] = stationBoard("apmc", "2026-12-28", "17:40")
     expect(approachTo("apmc", first.trainId, at("17:40:00"))).toBeNull()
     expect(approachTo("paldi", "no-such-train", at("17:40:00"))).toBeNull()
+  })
+
+  it("stands there until its minute is over, as the list beside it says", () => {
+    const [north] = stationBoard("usmanpura", "2026-12-28", "17:40")
+    expect(approachTo("usmanpura", north.trainId, at(`${north.next[0]}:59`))).toMatchObject({ away: 0, place: 1 })
+    expect(approachTo("usmanpura", north.trainId, new Date(at(`${north.next[0]}:59`).getTime() + 1000))).toBeNull()
+  })
+
+  it("waits at its first station until it leaves", () => {
+    const [first] = stationBoard("usmanpura", "2026-12-28", "05:00")
+    const waiting = beforeStart("usmanpura", first.trainId, at("05:00:00"))!
+    expect(waiting.stops.at(-1)!.id).toBe("usmanpura")
+    expect(waiting.time < first.next[0]).toBe(true)
+    expect(beforeStart("usmanpura", first.trainId, at(`${waiting.time}:00`))).toBeNull() // it is on its way
+    expect(beforeStart(waiting.from.id, first.trainId, at("05:00:00"))).toBeNull() // nothing comes to where it starts
   })
 })

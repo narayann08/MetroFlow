@@ -89,7 +89,7 @@ export const stations: Record<string, Station> = Object.assign(
   stadium: {
     id: 'stadium',
     name: 'S P Stadium',
-    nameGu: 'સ્ટેડિયમ',
+    nameGu: 'એસ પી સ્ટેડિયમ',
     nameHi: 'एस पी स्टेडियम',
     aliases: ['SP Stadium', 'Sardar Patel Stadium Navrangpura', 'Income Tax Circle'],
     coordinates: [23.0398414, 72.5616768],
@@ -346,7 +346,7 @@ export const stations: Record<string, Station> = Object.assign(
     name: 'Tapovan Circle',
     nameGu: 'તપોવન સર્કલ',
     nameHi: 'तपोवन सर्कल',
-    aliases: ['Vaishnodevi Temple', 'KD Hospital', 'Nirma University Link', 'Chandkheda'],
+    aliases: ['KD Hospital', 'Nirma University Link'],
     coordinates: [23.1201271, 72.6157987],
     lines: ['green']
   },

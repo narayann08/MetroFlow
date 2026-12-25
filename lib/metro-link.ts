@@ -5,6 +5,7 @@
  */
 
 // relative paths, not "@/": the metro tests run without that shortcut
+import { addDays } from "./dates"
 import { stations } from "./metro/metroData"
 
 /** The four stops of the menu. */
@@ -49,7 +50,8 @@ export interface MetroLink {
 function readWhen(params: URLSearchParams): When | null {
   const kind = params.has("arrive") ? "arrive" : "leave"
   const found = params.get(kind)?.match(/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):([0-5]\d)$/)
-  if (!found || Number.isNaN(Date.parse(found[1]))) return null
+  // 31 February would be moved on to a day in March
+  if (!found || Number.isNaN(Date.parse(found[1])) || addDays(found[1], 0) !== found[1]) return null
   return { kind, date: found[1], time: `${found[2]}:${found[3]}` }
 }
 

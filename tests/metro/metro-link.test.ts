@@ -28,7 +28,7 @@ test("a bad link chooses nothing", () => {
   expect(readMetroLink("?from=paldi&to=paldi")).toMatchObject({ from: null, to: null })
   expect(readMetroLink("?from=nowhere&to=paldi")).toMatchObject({ from: null, to: "paldi" })
   expect(readMetroLink("?guide=weather&view=nothing")).toEqual(NOTHING)
-  for (const time of ["", "tomorrow", "2026-13-45T08:30", "2026-12-26T25:00", "2026-12-26T8:30"]) {
+  for (const time of ["", "tomorrow", "2026-13-45T08:30", "2027-02-31T08:30", "2026-12-26T25:00", "2026-12-26T8:30"]) {
     expect(readMetroLink(`?from=thaltej&to=paldi&leave=${time}`).when, time).toBeNull()
   }
 })

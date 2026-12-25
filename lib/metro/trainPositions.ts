@@ -6,7 +6,9 @@
  * has the MIT licence, see LICENSE.
  *
  * Trains close to each other are all shown: hiding one of them made Yellow Line trains vanish on their
- * way into Koteshwar Road whenever a Red Line train was standing there.
+ * way into Koteshwar Road whenever a Red Line train was standing there. A train at its last stop keeps
+ * its own destination, not the one of the train that goes back, and without a train back it leaves the
+ * map after a normal stop.
  */
 
 import { stations } from './metroData';
@@ -26,7 +28,6 @@ let cachedActiveSchedules: TrainSchedule[] = [];
 
 interface TurnaroundInfo {
   dwellMinutes: number;
-  returnDestination?: string;
   matchedDepartureId?: string;
 }
 const turnaroundCache = new Map<string, TurnaroundInfo>();
@@ -90,26 +91,22 @@ export const getCurrentTrainPositions = (baseDate?: Date): TrainPosition[] => {
                !usedDepartureIds.has(d.schedule.id)
         );
 
-        let dwellMinutes = DEFAULT_TURNAROUND_LAYOVER;
-        let returnDestination: string | undefined = undefined;
+        let dwellMinutes = (INTERCHANGE_STATIONS.includes(terminusId) ? INTERCHANGE_STOP : NORMAL_STOP) / 60;
         let matchedDepartureId: string | undefined = undefined;
 
         if (nextDep) {
           const gap = nextDep.depMin - arr.arrMin;
           if (gap >= 0 && gap <= MAX_TURNAROUND_LAYOVER) {
             dwellMinutes = gap;
-            returnDestination = nextDep.schedule.stations[nextDep.schedule.stations.length - 1];
             matchedDepartureId = nextDep.schedule.id;
             usedDepartureIds.add(nextDep.schedule.id);
           } else {
             dwellMinutes = Math.min(DEFAULT_TURNAROUND_LAYOVER, gap);
-            returnDestination = nextDep.schedule.stations[nextDep.schedule.stations.length - 1];
           }
         }
 
         turnaroundCache.set(arr.schedule.id, {
           dwellMinutes,
-          returnDestination,
           matchedDepartureId,
         });
       }
@@ -145,7 +142,6 @@ export const getCurrentTrainPositions = (baseDate?: Date): TrainPosition[] => {
     let toIdx = 1;
     let status: 'stopped' | 'moving' = 'moving';
     let progress = 0;
-    let destinationStationId = finalStationId;
 
     if (elapsedMinutes >= journeyTime) {
       // Train has reached the final terminus and is dwelling at the platform
@@ -153,9 +149,6 @@ export const getCurrentTrainPositions = (baseDate?: Date): TrainPosition[] => {
       toIdx = schedule.stationTimes.length - 1;
       status = 'stopped';
       progress = 1;
-      if (turnaround?.returnDestination) {
-        destinationStationId = turnaround.returnDestination;
-      }
     } else {
       // stationTimes are cumulative arrivals; find segment by elapsed in [arr(i), arr(i+1)]
       for (let i = 0; i < schedule.stationTimes.length - 1; i++) {
@@ -199,7 +192,7 @@ export const getCurrentTrainPositions = (baseDate?: Date): TrainPosition[] => {
       fromStationId,
       toStationId,
       progress: Math.max(0, Math.min(1, progress)),
-      destination: formatStationName(destinationStationId),
+      destination: formatStationName(finalStationId),
       status,
     });
   }

@@ -37,7 +37,7 @@ export interface BoardRow {
   isAbout: boolean
 }
 
-/** The rows of a station on `date` ("2027-01-20"), with the first trains after `time` ("17:30"). */
+/** The rows of a station on `date` ("2027-01-20"), with the first trains from `time` on ("17:30"). */
 export function stationBoard(stationId: string, date: string, time: string): BoardRow[] {
   return LINE_IDS.flatMap((line) => {
     const stops = lineStations[line]

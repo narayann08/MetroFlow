@@ -42,7 +42,11 @@ export function lineEvery(line: LineId, dayType: string, minutes: number): LineF
     if (minutes < at(6, line === "blue" ? 20 : 15) || minutes > at(23, 45)) return null
     return { every: line === "blue" ? blueLineEvery(dayType, minutes) : minutes < at(22, 0) ? "12" : "20", isAverage: false }
   }
-  if (line === "green") return minutes < at(6, 40) || minutes > at(22, 10) ? null : { every: minutes < at(8, 0) ? "40" : "24", isAverage: true }
+  if (line === "green") {
+    if (minutes < at(6, 40) || minutes > at(22, 10)) return null
+    // after 8:15 pm only one more train leaves from either end, about an hour later
+    return { every: minutes < at(8, 0) ? "40" : minutes <= at(20, 15) ? "24" : "60", isAverage: true }
+  }
   if (minutes >= at(7, 36) && minutes <= at(10, 24)) return { every: "49", isAverage: true }
   return minutes >= at(16, 6) && minutes <= at(19, 19) ? { every: "57", isAverage: true } : null
 }

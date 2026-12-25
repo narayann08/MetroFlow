@@ -36,8 +36,9 @@ test("a direct Red Line trip has clock times, exact minutes and no change", () =
   ])
 })
 
-test("the next train is one that is still to come", () => {
-  expect(trip("vadaj", "apmc", WEDNESDAY, "12:01").next).toEqual(["12:14", "12:25", "12:38"])
+test("a train that leaves in this very minute is still at the platform, and a minute later it is gone", () => {
+  expect(trip("vadaj", "apmc", WEDNESDAY, "12:01").next).toEqual(["12:01", "12:14", "12:25"])
+  expect(trip("vadaj", "apmc", WEDNESDAY, "12:02").next).toEqual(["12:14", "12:25", "12:38"])
 })
 
 test("a trip from the Blue Line has times worked out from GMRC's chart, and says how often trains run", () => {
@@ -86,7 +87,8 @@ test("the frequency is GMRC's for that day and hour", () => {
 
 test("on weekdays the Blue Line runs until GMRC's 11 pm, not the copied 10:44", () => {
   expect(trip("thaltej", "kalupur", WEDNESDAY, "22:30")).toMatchObject({ next: ["22:42", "23:02"], every: "20", isNextDay: false, last: "23:02" })
-  expect(trip("thaltej", "kalupur", WEDNESDAY, "23:02")).toMatchObject({ next: ["06:22", "06:42", "07:02"], every: null, isNextDay: true, last: null })
+  expect(trip("thaltej", "kalupur", WEDNESDAY, "22:43")).toMatchObject({ next: ["23:02"], every: null, last: "23:02" }) // nothing comes after it
+  expect(trip("thaltej", "kalupur", WEDNESDAY, "23:03")).toMatchObject({ next: ["06:22", "06:42", "07:02"], every: null, isNextDay: true, last: null })
 })
 
 test("the next train has a time at every stop, and one for getting there", () => {
@@ -103,7 +105,7 @@ test("the next train has a time at every stop, and one for getting there", () =>
 
 test("after the last train it is the first one of the next day", () => {
   expect(trip("vadaj", "apmc", WEDNESDAY, "23:12")).toMatchObject({ next: ["23:13"], isNextDay: false })
-  const over = trip("vadaj", "apmc", WEDNESDAY, "23:13")
+  const over = trip("vadaj", "apmc", WEDNESDAY, "23:14")
   expect(over).toMatchObject({ isNextDay: true, last: null })
   expect(over.next[0]).toBe("06:28")
 })
@@ -115,7 +117,7 @@ test("after 10 pm the Red Line runs every 20 minutes, not every 12 as in the cop
 
 test("before the first train it says that the next one is the first", () => {
   expect(trip("thaltej", "kalupur", SUNDAY, "05:00")).toMatchObject({ next: ["06:22", "06:42", "07:02"], every: null, isFirst: true, isNextDay: false })
-  expect(trip("thaltej", "kalupur", SUNDAY, "06:22")).toMatchObject({ next: ["06:42", "07:02", "07:14"], every: "20", isFirst: false })
+  expect(trip("thaltej", "kalupur", SUNDAY, "06:23")).toMatchObject({ next: ["06:42", "07:02", "07:14"], every: "20", isFirst: false })
   expect(trip("apmc", "paldi", SUNDAY, "05:00")).toMatchObject({ next: ["06:20", "06:32", "06:45"], isFirst: true })
 })
 
@@ -241,7 +243,7 @@ function makesSense(found: MetroTrip, from: string, to: string, time: string): b
   const way = [from, ...found.legs.flatMap((leg) => leg.stops.map((stop) => stop.id))]
   const isTimely = found.next.every((next, index) => {
     if (found.arrives[index] <= next) return false
-    return index > 0 ? next > found.next[index - 1] : found.isNextDay || next > time
+    return index > 0 ? next > found.next[index - 1] : found.isNextDay || next >= time
   })
   // the times of the ride go up from stop to stop, and the second train leaves after the first one is there
   const clocks = found.legs.flatMap((leg) => [leg.departs, ...leg.times])

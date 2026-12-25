@@ -6,12 +6,11 @@
  */
 
 // relative paths, not "@/": the metro tests run without that shortcut
+import { stopsOfTrain } from "./metro-trip"
 import { getDayType } from "./metro/routePlanner"
-import { trainSchedules } from "./metro/timetable"
 
 export type Crowd = "quiet" | "some" | "full"
 
-const trainsById = new Map(trainSchedules.map((train) => [train.id, train]))
 const isBetween = (value: number, from: number, to: number) => value >= from && value < to
 
 /** The part of the way in the middle of the city, before the ends of the line empty the train. */
@@ -31,9 +30,9 @@ function byPlace(stops: string[], here: number, hour: number, isRush: boolean): 
 
 /** How full this train usually is when it leaves this station, on this day. Null for a train that isn't in the timetable. */
 export function usualCrowd(trainId: string, stationId: string, date: string, time: string): Crowd | null {
-  const stops = trainsById.get(trainId)?.stations
-  const here = stops?.indexOf(stationId) ?? -1
-  if (!stops || here === -1) return null
+  const stops = stopsOfTrain(trainId)
+  const here = stops.indexOf(stationId)
+  if (here === -1) return null
   const isWeekday = getDayType(new Date(`${date}T12:00:00Z`)) === "Mon-Fri"
   const hour = Number(time.slice(0, 2))
   const isRush = isWeekday && (isBetween(hour, 8, 11) || isBetween(hour, 17, 20)) // GMRC's own rush hours

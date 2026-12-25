@@ -9,6 +9,7 @@
  */
 
 // relative paths, not "@/": the metro tests run without that shortcut
+import { toTime } from "./format"
 import { blueLineEvery } from "./metro-frequency"
 import type { TrainSchedule } from "./metro/timetable"
 
@@ -23,8 +24,6 @@ export const LATE_RED: Record<string, string[]> = {
 }
 /** The copied trains are a minute early, so the 10 pm train is in there as 21:59. */
 const COPIED_LATE = "21:59"
-
-const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
 
 /** When Blue Line trains leave each end on this kind of day, in minutes from midnight. */
 export function blueLineStarts(dayType: string): number[] {
