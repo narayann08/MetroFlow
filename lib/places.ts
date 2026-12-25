@@ -6,8 +6,11 @@
 
 // relative paths, not "@/": the metro tests run without that shortcut
 import { nearestOfAll, type NearStation } from "./metro-nearest"
+import { matchingStations, namesOf } from "./metro-search"
+import type { Station } from "./metro/metroData"
 import rows from "./places.generated.json"
 import { isInside, withoutSpaces, wordsOf, wordStarts } from "./search"
+import { closest } from "./spelling"
 
 export type PlaceKind = "health" | "food" | "shopping" | "sights" | "study" | "worship" | "homes" | "travel" | "work" | "area"
 
@@ -71,6 +74,11 @@ export function searchPlaces(query: string, most: number): Place[] {
     .sort((a, b) => a.rank - b.rank) // the well-known ones come first in the list, and stay first among equals
     .slice(0, most)
     .map(({ place }) => place)
+}
+
+/** For when nothing matches as typed: the stations and places with the closest spelling, a station first when both are equally close. */
+export function closestOf(query: string, most: number): (Station | Place)[] {
+  return closest(query, [...matchingStations(""), ...PLACES], (item) => ("kind" in item ? [item.name, item.words ?? ""] : namesOf(item))).slice(0, most)
 }
 
 export interface NearPlace extends NearStation {

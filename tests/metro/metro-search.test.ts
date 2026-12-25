@@ -3,7 +3,8 @@
  */
 
 import { expect, test } from "vitest"
-import { searchStations } from "../../lib/metro-search"
+import { matchedPlace, searchStations } from "../../lib/metro-search"
+import { stations } from "../../lib/metro/metroData"
 
 const names = (query: string) => searchStations(query).map((station) => station.name)
 
@@ -65,6 +66,13 @@ test("a name typed a little wrong still finds its station", () => {
   expect(names("Sabermati")[0]).toBe("Sabarmati")
   expect(names("jivraj prk")[0]).toBe("Jivraj Park")
   expect(names("paladium mall")).toEqual(["Thaltej"])
+})
+
+test("the place by which a station was found is said, but not when its own name was typed", () => {
+  expect(matchedPlace(stations.thaltej, "palladium")).toBe("Palladium Mall")
+  expect(matchedPlace(stations.thaltej, "paladium mall")).toBe("Palladium Mall")
+  expect(matchedPlace(stations.koteshwar_road, "एयरपोर्ट")).toMatch(/Airport/)
+  for (const typed of ["thaltej", "thaltaj", "થલતેજ", "थलतेज मेट्रो", ""]) expect(matchedPlace(stations.thaltej, typed), typed).toBeUndefined()
 })
 
 test("one to three letters have to start a word", () => {

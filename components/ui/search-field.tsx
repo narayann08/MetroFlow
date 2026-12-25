@@ -43,9 +43,17 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
 
   const options = isOpen ? search(query ?? "") : []
   // The best match while typing. Before that the chosen one, or no row (-1): Enter must not pick one unasked.
-  const first = query === null ? options.findIndex((option) => option.id === value?.id) : 0
+  const first = !query?.trim() ? options.findIndex((option) => option.id === value?.id) : 0
   const activeIndex = Math.min(active ?? first, options.length - 1)
   const text = query ?? value?.name ?? ""
+
+  // The list may open below the edge of the screen, or of the panel. On a phone the keyboard takes the
+  // lower half, so the field goes up, over the map (globals.css makes room under it).
+  useEffect(() => {
+    if (!isOpen) return
+    if (window.matchMedia("(pointer: coarse)").matches) inputRef.current?.scrollIntoView({ block: "start" })
+    else listRef.current?.scrollIntoView({ block: "nearest" })
+  }, [isOpen])
 
   // Letters typed before our scripts had arrived, on a slow phone: search for them now.
   useEffect(() => {
@@ -70,13 +78,6 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
     if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop
     else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight
   }, [activeIndex, isOpen, query])
-
-  function open() {
-    if (isOpen) return
-    setIsOpen(true)
-    // a phone's keyboard takes the lower half: the field goes up, over the map
-    if (window.matchMedia("(pointer: coarse)").matches) inputRef.current?.scrollIntoView({ block: "start" })
-  }
 
   function close() {
     setIsOpen(false)
@@ -147,11 +148,11 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
           onFocus={(event) => event.currentTarget.select()} // typing replaces what is chosen
           onClick={(event) => {
             if (query === null) event.currentTarget.select() // iPhones drop the selection made on focus
-            open()
+            setIsOpen(true)
           }}
           onBlur={close}
           onKeyDown={onKeyDown}
-          className={cn("field scroll-mt-[calc(var(--header)+36px)] text-ellipsis", labelAt === "inside" ? "pl-[72px]" : "pl-10", value && "font-semibold", text !== "" && "pr-11")}
+          className={cn("field scroll-mt-9 text-ellipsis", labelAt === "inside" ? "pl-20" : "pl-10", value && "font-semibold", text !== "" && "pr-10")}
         />
         {text !== "" && (
           <button
@@ -177,7 +178,7 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
             tabIndex={-1} // a scrolling list is a Tab stop of its own, but this one closes when the field loses focus
             onMouseDown={(event) => event.preventDefault()} // dragging its scrollbar must not close it
             // as wide as the panel (cqw): the field may stand beside a button
-            className="animate-pop absolute top-full left-0 z-20 mt-1 w-[100cqw] max-h-[min(380px,50svh)] overflow-y-auto rounded-lg border border-border-strong bg-card p-1 text-left shadow-[var(--shadow-float)]"
+            className="animate-pop scroll-mb-4 absolute top-full left-0 z-20 mt-1 w-[100cqw] max-h-[min(380px,50svh)] overflow-y-auto rounded-lg border border-border-strong bg-card p-1 text-left shadow-[var(--shadow-float)]"
           >
             {options.length === 0 && <li className="px-3 py-3 text-base text-soft">{nothingFound}</li>}
             {options.map((option, index) => (
@@ -192,15 +193,16 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
                   choose(option.id)
                 }}
                 onMouseMove={() => setActive(index)}
-                className={cn("flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5", index === activeIndex && "bg-muted")}
+                className={cn("flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5", index === activeIndex && "bg-muted shadow-[inset_0_0_0_1.5px_var(--ink)]")}
               >
                 <span className="grid w-[18px] shrink-0 place-items-center text-muted-foreground" aria-hidden>
                   {signOf(option)}
                 </span>
                 <span className="min-w-0 pt-[3px] leading-5">
-                  <span className="block truncate text-base leading-5 font-semibold">{option.name}</span>
+                  {/* Hindi has vowel signs above its letters, and "truncate" would cut them off */}
+                  <span className="-mt-1 block truncate pt-1 text-base leading-5 font-semibold">{option.name}</span>
                   {option.detail && (
-                    <span lang={option.detailLang} className="block truncate text-sm text-soft">
+                    <span lang={option.detailLang} className="-mt-1 block truncate pt-1 text-sm text-soft">
                       {option.detail}
                     </span>
                   )}
@@ -209,6 +211,9 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
             ))}
           </ul>
         )}
+        <p role="status" className="sr-only">
+          {isOpen && options.length === 0 && nothingFound}
+        </p>
       </div>
     </div>
   )

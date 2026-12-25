@@ -52,5 +52,12 @@ export const wordStarts = (name: string) =>
     .split(" ")
     .map((_, index, words) => words.slice(index).join(""))
 
-/** True if a name has the typed letters inside. One to three letters have to be the start of a word: "sg" is not in "TCS Garima Park". */
-export const isInside = (starts: string[], typed: string) => starts.some((start) => start.startsWith(typed)) || (typed.length > 3 && starts[0].includes(typed))
+/**
+ * True if a name has the typed letters inside. They may start at any of its words. More than three may
+ * also be in the middle of one: "sg" is not in "TCS Garima Park", and "atira" not in "Sabarmati Railway".
+ */
+export const isInside = (starts: string[], typed: string) =>
+  starts.some((start, index) => {
+    const word = start.slice(0, start.length - (starts[index + 1]?.length ?? 0))
+    return start.startsWith(typed) || (typed.length > 3 && word.includes(typed))
+  })

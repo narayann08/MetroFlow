@@ -2,7 +2,7 @@
 
 /**
  * station-picker.tsx: a search field for one metro station, by its English, Gujarati or Hindi
- * name or by a place near it. With nothing typed, what was chosen before comes first.
+ * name or by a place near it, also typed a little wrong. With nothing typed, what was chosen before comes first.
  */
 
 import { MapPin } from "lucide-react"
@@ -11,26 +11,20 @@ import { usePlaces } from "@/hooks/use-places"
 import { useRecentStations } from "@/hooks/use-recent"
 import { useText } from "@/hooks/use-text"
 import { LINES } from "@/lib/metro-lines"
-import { searchStations } from "@/lib/metro-search"
+import { matchedPlace, matchingStations, searchStations } from "@/lib/metro-search"
 import { stations, type Station } from "@/lib/metro/metroData"
 import type { Place } from "@/lib/places"
 import { type Found, withoutSpaces } from "@/lib/search"
+import { withInitials } from "@/lib/spelling"
 
 const MOST_PLACES = 12
+const MOST_LIKELY = 8 // of what is only spelled like it
+const FEW = 3 // with fewer places than this, something else may have been meant
 
 /** A place that was chosen: its station is the one nearest to it. */
 export interface ChosenPlace extends Pick<Place, "name" | "lat" | "lon"> {
   stationId: string
   metres: number
-}
-
-const isIn = (name: string | undefined, typed: string) => name !== undefined && withoutSpaces(name).includes(typed)
-
-/** The place that was typed, when it isn't in the station's own name: "Zydus Hospital" finds Thaltej. */
-function matchedPlace(station: Station, query: string): string | undefined {
-  const typed = withoutSpaces(query)
-  if (typed === "" || isIn(station.name, typed)) return undefined
-  return station.aliases?.find((alias) => isIn(alias, typed))
 }
 
 /** The dot of a station as on the map, in the colours of its lines. */
@@ -65,13 +59,22 @@ export function StationPicker({ value, onChange, ...field }: StationPickerProps)
       const other = text.language === "gu" ? station.name : station.nameGu
       return { id: station.id, name: text.name(station), detail: isEmpty && recent.includes(station) ? text.recent : (place ?? other), detailLang: !place && text.language !== "gu" ? "gu" : undefined }
     }
-    const found = searchStations(query)
+    const found = matchingStations(query)
+    const inEnglish = withInitials(query) // "આઈઆઈએમ" is IIM
+    if (found.length === 0 && inEnglish !== query) return search(inEnglish)
     if (isEmpty) return [...recent, ...found.filter((station) => !recent.includes(station))].map(toStation)
-    // stations of that name, then places, then stations found by something near them or by a likely spelling
-    const typed = withoutSpaces(query)
-    const isNamed = ({ name, nameGu, nameHi }: Station) => [name, nameGu, nameHi].some((own) => isIn(own, typed))
+    const isNamed = (station: Station) => matchedPlace(station, query) === undefined
+    const named = found.filter(isNamed)
     const foundPlaces = places?.searchPlaces(query, MOST_PLACES) ?? []
-    return [...found.filter(isNamed).map(toStation), ...foundPlaces.map(toPlace), ...found.filter((station) => !isNamed(station)).map(toStation)]
+    // The names of places are in English only, so what is typed in Gujarati or Hindi has to be compared by its sound.
+    const isUnsure = found.length === 0 ? foundPlaces.length < FEW : foundPlaces.length === 0 && /[\u0900-\u0aff]/.test(query)
+    const likely = !isUnsure ? [] : places ? places.closestOf(query, MOST_LIKELY) : searchStations(query)
+    // stations of that name, then places, then stations found by something near them. What is only spelled like it comes last, in the same order.
+    const order = (item: Station | Place) => ("kind" in item ? 1 : isNamed(item) ? 0 : 2)
+    const all = [...new Set([...named, ...foundPlaces, ...found, ...[...likely].sort((a, b) => order(a) - order(b))])]
+    // a railway station has the name of the metro station in front of it: once is enough
+    const names = new Set(all.flatMap((item) => ("kind" in item ? [] : withoutSpaces(item.name))))
+    return all.flatMap((item) => (!("kind" in item) ? toStation(item) : names.has(withoutSpaces(item.name)) ? [] : toPlace(item)))
   }
 
   function choose(id: string | null) {
