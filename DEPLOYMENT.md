@@ -34,8 +34,21 @@ You can use a subdomain of a domain that already shows something else. The `verc
 | The timetable | When GMRC prints a new one | `lib/metro/`, and the tables in `tests/metro/gmrc-timetable.test.ts` |
 | How often trains run | When GMRC changes its chart | `lib/metro-frequency.ts` and `lib/metro-gmrc-trains.ts` |
 | Fares | When GMRC changes them | `lib/metro/fareData.ts` |
+| A match or a festival with other trains | When GMRC announces it, often only the day before | `lib/special-days.ts` |
 | Public holidays | Once a year. The list ends with 2027 | `lib/holidays.ts` |
 
 Type GMRC's new times into the test first. `npm test` then names every train that is different.
+
+For a match or a festival, copy the entry in `lib/special-days.ts` and change its dates and its text. The page shows it on those days, late on the evening before, and for a trip on one of them. It goes away by itself.
+
+### How you hear about it
+
+Four times a day GitHub looks at GMRC's home page, at GMRC's fares and at the metro stories in the news of DeshGujarat (`scripts/check-gmrc.mjs`). If something is new, it opens an issue with the links and assigns it to you, and GitHub sends you a mail. Read the links, change the site if you have to, and close the issue. The same news doesn't come again.
+
+- **It only tells you.** A program can't read a new timetable without mistakes, so somebody has to look at it.
+- **It can miss something** that GMRC only says on social media.
+- **"Run failed" in a mail** means that one of the websites couldn't be reached, or looks different now. If it keeps coming, open the run under Actions to see which one.
+- **After 60 days without a commit** GitHub stops it and sends a mail. Open Actions > News from GMRC and press Enable workflow.
+- **To run it now**, open Actions > News from GMRC and press Run workflow.
 
 The map's background comes from OpenStreetMap's own servers, which are [meant for light use](https://operations.osmfoundation.org/policies/tiles/). If many people use the site, change the address of the pictures in `components/metro/metro-map-inner.tsx` to a provider for more visitors, and allow its address in `next.config.mjs`.

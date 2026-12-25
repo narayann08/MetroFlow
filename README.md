@@ -170,8 +170,10 @@ MetroFlow/
 │   ├── metro-trip.ts       # what is said about a trip: the file to read first
 │   ├── metro-trains.ts     # where every train is on the track
 │   ├── metro-measure.ts    # how late a train is, from a phone in it
+│   ├── special-days.ts     # matches and festivals with other trains
 │   └── words/              # all texts, one file for each language
 ├── public/sw.js            # keeps a copy of the page for when there is no internet
+├── scripts/check-gmrc.mjs  # looks for news from GMRC, four times a day
 ├── tests/                  # the logic, and the pages in Chrome
 └── DEPLOYMENT.md           # putting it online, and what has to be updated by hand
 ```
