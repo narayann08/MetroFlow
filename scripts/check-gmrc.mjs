@@ -13,8 +13,8 @@ import { ALL_STATIONS_INDEX, NETWORK_FARE_MATRIX } from "../lib/metro/fareData.t
 
 const HOME = "https://www.gujaratmetrorail.com/"
 const FARE_LOOKUP = `${HOME}ahmedabad/wp-admin/admin-ajax.php`
-/** GMRC tells the newspapers about a match a day or two before, and its own website often not at all. */
-const STORIES = "https://deshgujarat.com/category/ahmedabad/feed/"
+/** Gujarat Samachar's list of its stories of the last two days. GMRC tells the newspapers about a match the day before, and often doesn't put it on its own website. */
+const STORIES = "https://english.gujaratsamachar.com/news-sitemap.xml"
 
 const TRIES = 3
 const SECONDS_BETWEEN = 20
@@ -76,16 +76,16 @@ async function otherFares() {
   return lines
 }
 
-/** The links of the stories in a news feed that have the word "metro" in their title. */
-export function metroStories(feed) {
-  const stories = feed.match(/<item>[\s\S]*?<\/item>/g) ?? []
-  return stories.filter((story) => /<title>.*\bmetro\b.*<\/title>/i.test(story)).flatMap((story) => story.match(/https:\/\/deshgujarat\.com\/20[^\s<>"')\]]+/)?.[0] ?? [])
+/** The links of the stories whose title has the word "metro" and says that it is ours, not the one in Delhi or Surat. */
+export function metroStories(list) {
+  const stories = [...list.matchAll(/<loc>(https:\/\/english\.gujaratsamachar\.com\/[\w./%-]+)<\/loc>[\s\S]*?<news:title>([\s\S]*?)<\/news:title>/g)]
+  return stories.filter(([, , title]) => /\bmetro\b/i.test(title) && /ahmedabad|gandhinagar|gujarat|gmrc/i.test(title)).map(([, link]) => link)
 }
 
 async function stories() {
-  const feed = await (await load(STORIES)).text()
-  if (!feed.includes("<item>")) throw new Error(`${STORIES}: no stories in it. Has the feed moved?`)
-  return metroStories(feed)
+  const list = await (await load(STORIES)).text()
+  if (!list.includes("<news:title>")) throw new Error(`${STORIES}: no stories in it. Has the list moved?`)
+  return metroStories(list)
 }
 
 /** The text of the issue. The name with the @ is what makes GitHub send a mail. */

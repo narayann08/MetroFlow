@@ -43,7 +43,7 @@ For a match or a festival, copy the entry in `lib/special-days.ts` and change it
 
 ### How you hear about it
 
-Four times a day GitHub looks at GMRC's home page, at GMRC's fares and at the metro stories in the news of DeshGujarat (`scripts/check-gmrc.mjs`). If something is new, it opens an issue with the links and your name in it, and GitHub sends you a mail. Read the links, change the site if you have to, and close the issue. The same news doesn't come again.
+Four times a day GitHub looks at GMRC's home page, at GMRC's fares and at the metro stories of Gujarat Samachar (`scripts/check-gmrc.mjs`). If something is new, it opens an issue with the links and your name in it, and GitHub sends you a mail. Read the links, change the site if you have to, and close the issue. The same news doesn't come again.
 
 - **It only tells you.** A program can't read a new timetable without mistakes, so somebody has to look at it.
 - **It can miss something** that GMRC only says on social media.

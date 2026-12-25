@@ -20,11 +20,19 @@ test("it finds the files on GMRC's page, each of them once", () => {
   expect(filesOn("<h1>Error</h1>")).toEqual([])
 })
 
-test("of the news it takes the stories about the metro", () => {
-  const story = (title: string, path: string) => `<item>\n<title>${title}</title>\n<link>https://deshgujarat.com/${path}/</link>\n<description>GMRC metro</description></item>`
-  const feed = story("GMRC Extends Metro Timings for a Match", "2026/12/18/gmrc") + story("Metropolitan Court Jails Two", "2026/12/18/court") + story("Rain in Gujarat", "2026/12/18/rain")
-  expect(metroStories(feed)).toEqual(["https://deshgujarat.com/2026/12/18/gmrc/"])
-  expect(metroStories("<rss></rss>")).toEqual([])
+test("of the news it takes the stories about this metro", () => {
+  const link = (path: string) => `https://english.gujaratsamachar.com/news/${path}`
+  const story = (title: string, path: string) =>
+    `<url><loc>${link(path)}</loc><news:news><news:publication><news:name>Gujarat Samachar</news:name></news:publication><news:title>${title}</news:title></news:news></url>`
+  const list = [
+    story("Rain in Gujarat", "gujarat/rain-1"),
+    story("Ahmedabad Metro Services To Run Till 12:30 AM for a Match", "ahmedabad/metro-1230-am-2"),
+    story("Ahmedabad Metropolitan Court Jails Two", "ahmedabad/court-3"),
+    story("Delhi Metro Shuts Five Stations", "india/delhi-metro-4"),
+    story("Garba: Ahmedabad Metro Timings Extended", "ahmedabad/navratri-5"),
+  ]
+  expect(metroStories(`<urlset>${list.join("")}</urlset>`)).toEqual([link("ahmedabad/metro-1230-am-2"), link("ahmedabad/navratri-5")])
+  expect(metroStories("<html></html>")).toEqual([])
 })
 
 test("its trips have every fare there is", () => {
