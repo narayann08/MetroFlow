@@ -8,7 +8,7 @@
 import { MapPin } from "lucide-react"
 import { SearchField } from "@/components/ui/search-field"
 import { usePlaces } from "@/hooks/use-places"
-import { useSaved } from "@/hooks/use-saved"
+import { useRecentStations } from "@/hooks/use-recent"
 import { useText } from "@/hooks/use-text"
 import { LINES } from "@/lib/metro-lines"
 import { searchStations } from "@/lib/metro-search"
@@ -17,7 +17,6 @@ import type { Place } from "@/lib/places"
 import { type Found, withoutSpaces } from "@/lib/search"
 
 const MOST_PLACES = 12
-const MOST_RECENT = 4
 
 /** A place that was chosen: its station is the one nearest to it. */
 export interface ChosenPlace extends Pick<Place, "name" | "lat" | "lon"> {
@@ -35,9 +34,9 @@ function matchedPlace(station: Station, query: string): string | undefined {
 }
 
 /** The dot of a station as on the map, in the colours of its lines. */
-function StationDot({ station }: { station: Station }) {
+export function StationDot({ station }: { station: Station }) {
   const [first, second = first] = station.lines.map((line) => LINES[line].color)
-  return <span className="size-4 rounded-full border-4" style={{ borderColor: `${first} ${second} ${second} ${first}` }} />
+  return <span className="block size-4 shrink-0 rounded-full border-4" style={{ borderColor: `${first} ${second} ${second} ${first}` }} />
 }
 
 interface StationPickerProps {
@@ -53,8 +52,7 @@ interface StationPickerProps {
 export function StationPicker({ value, onChange, ...field }: StationPickerProps) {
   const text = useText()
   const places = usePlaces()
-  const [saved, save] = useSaved("recent")
-  const recent = (saved ?? "").split(",").filter((id) => stations[id])
+  const [recent, addRecent] = useRecentStations()
 
   function search(query: string): Found[] {
     const isEmpty = withoutSpaces(query) === ""
@@ -65,10 +63,10 @@ export function StationPicker({ value, onChange, ...field }: StationPickerProps)
     const toStation = (station: Station): Found => {
       const place = matchedPlace(station, query)
       const other = text.language === "gu" ? station.name : station.nameGu
-      return { id: station.id, name: text.name(station), detail: isEmpty && recent.includes(station.id) ? text.recent : (place ?? other), detailLang: !place && text.language !== "gu" ? "gu" : undefined }
+      return { id: station.id, name: text.name(station), detail: isEmpty && recent.includes(station) ? text.recent : (place ?? other), detailLang: !place && text.language !== "gu" ? "gu" : undefined }
     }
     const found = searchStations(query)
-    if (isEmpty) return [...recent.map((id) => stations[id]), ...found.filter(({ id }) => !recent.includes(id))].map(toStation)
+    if (isEmpty) return [...recent, ...found.filter((station) => !recent.includes(station))].map(toStation)
     // stations of that name, then places, then stations found by something near them or by a likely spelling
     const typed = withoutSpaces(query)
     const isNamed = ({ name, nameGu, nameHi }: Station) => [name, nameGu, nameHi].some((own) => isIn(own, typed))
@@ -80,7 +78,7 @@ export function StationPicker({ value, onChange, ...field }: StationPickerProps)
     const place = id !== null ? (places?.placeById(id) ?? null) : null
     const near = place && places!.stationNear(place)
     const stationId = near ? near.station.id : id
-    if (stationId) save([stationId, ...recent.filter((other) => other !== stationId)].slice(0, MOST_RECENT).join())
+    if (stationId) addRecent(stationId)
     onChange(stationId, place && near && { name: place.name, lat: place.lat, lon: place.lon, stationId: near.station.id, metres: near.metres })
   }
 

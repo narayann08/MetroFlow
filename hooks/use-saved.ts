@@ -6,7 +6,7 @@
 
 import { useSyncExternalStore } from "react"
 
-export type SavedName = "language" | "card" | "commute" | "recent"
+export type SavedName = "language" | "card" | "commute" | "recent" | "trips"
 
 const listeners = new Set<() => void>()
 /** For a browser that refuses to save (a private window): then it is remembered until the page closes. */

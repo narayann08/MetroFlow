@@ -29,8 +29,11 @@ export type Move =
   /** Back from a train, to where the panel was before. */
   | "back"
 
-/** `shown` says what the panel holds. The planned move is made as soon as that has changed. */
-export function usePanelMoves(shown: string) {
+/**
+ * `shown` says what the panel holds. The planned move is made as soon as that has changed. Before the
+ * timetable `isReady` there is no answer to go to yet, so then the move waits for it.
+ */
+export function usePanelMoves(shown: string, isReady: boolean) {
   const content = useRef<HTMLDivElement>(null)
   const planned = useRef<Move | null>(null)
   const withFocus = useRef(false)
@@ -56,11 +59,12 @@ export function usePanelMoves(shown: string) {
 
   useEffect(() => {
     const move = planned.current
+    if (!isReady && move !== "top") return
     planned.current = null
     if (withFocus.current) focusHeading()
     withFocus.current = false
     if (move) make(move)
-  }, [shown])
+  }, [shown, isReady])
 
   return {
     content,

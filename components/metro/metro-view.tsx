@@ -14,6 +14,7 @@ import { MetroFrame } from "@/components/metro/metro-frame"
 import { MetroMap } from "@/components/metro/metro-map"
 import { NearestStation } from "@/components/metro/nearest-station"
 import { HolidayNote } from "@/components/metro/notes"
+import { RecentStations, RecentTrips } from "@/components/metro/recent"
 import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
 import { TripFields, type TripEnds, WhenFields } from "@/components/metro/trip-fields"
 import { AddressWatcher, useMetroLink } from "@/components/metro/use-metro-link"
@@ -23,12 +24,14 @@ import { useCommute } from "@/hooks/use-commute"
 import type { Position } from "@/hooks/use-my-position"
 import { useNowIst } from "@/hooks/use-now-ist"
 import { useIsOffline, useOfflineCopy } from "@/hooks/use-offline-copy"
+import { useRecentStations, useRecentTrips } from "@/hooks/use-recent"
 import { useText } from "@/hooks/use-text"
 import { useTodayIst } from "@/hooks/use-today-ist"
 import { publicHoliday } from "@/lib/holidays"
 import { readMetroLink, type Topic, type View, type When } from "@/lib/metro-link"
 import type { MetroTrip } from "@/lib/metro-trip"
 import { stations } from "@/lib/metro/metroData"
+import { SITE_NAME, SITE_TITLE } from "@/lib/site"
 
 type MetroTimes = typeof import("@/components/metro/metro-times")
 
@@ -69,6 +72,8 @@ export function MetroView() {
   const { view, when, train, topic } = link
   const [station, from, to] = [stationOf(link.station), stationOf(link.from), stationOf(link.to)]
   const [commute] = useCommute()
+  const [recentStations] = useRecentStations()
+  const recentTrips = useRecentTrips()
 
   /** Where the visitor is, once they asked for the nearest station. */
   const [here, setHere] = useState<Position | null>(null)
@@ -116,7 +121,13 @@ export function MetroView() {
     [times, today, now],
   )
 
-  const { content, plan, showAnswer, remember } = usePanelMoves([times !== null, view, link.station, link.from, link.to, train, topic].join())
+  const { content, plan, showAnswer, remember } = usePanelMoves([view, link.station, link.from, link.to, train, topic].join(), times !== null)
+  /** For the tab of the browser, its history and bookmarks. */
+  const name =
+    view === "trains" ? station && text.name(station) : view === "trip" ? from && to && text.fareOfTrip(text.name(from), text.name(to)) : view === "guide" ? topic && text.topics[topic].title : text.commuteTitle
+  useEffect(() => {
+    document.title = name ? `${name} | ${SITE_NAME}` : SITE_TITLE
+  }, [name])
   // from here on the page shows what the address says (lib/first-paint.ts)
   useEffect(() => {
     delete document.documentElement.dataset.linked
@@ -156,22 +167,34 @@ export function MetroView() {
   }
 
   /** The address is ahead of `link` for a moment, so two quick choices don't undo each other. */
-  function pickTrip(ends: TripEnds, found: ChosenPlace | null = null) {
+  function fillTrip(ends: TripEnds, found: ChosenPlace | null = null, takesFocus = false) {
     const before = readMetroLink(window.location.search)
     const next = { from: before.from, to: before.to, ...ends }
     const isTwice = next.from !== null && next.from === next.to
     setTwice(isTwice ? next.from : null)
     if (isTwice) return
     if (found) setPlace(found)
+    const isWhole = next.from !== null && next.to !== null
+    if (isWhole) recentTrips.add(next.from!, next.to!)
     // with one end empty, the map is still needed
-    plan(next.from !== null && next.to !== null ? "answer" : null)
+    plan(isWhole ? "answer" : null, isWhole && takesFocus)
     open({ view: "trip", ...next, when: before.when })
   }
 
-  /** From the buttons under a station: one end is known, the other field gets the keyboard. */
+  function pickTrip(ends: TripEnds, found: ChosenPlace | null = null) {
+    setHandPicks((picks) => picks + 1)
+    fillTrip(ends, found)
+  }
+
+  /** The keyboard goes on in the empty field of a trip. */
+  function goOnIn(field: "from" | "to") {
+    const isTouch = window.matchMedia("(pointer: coarse)").matches // there it would cover the map
+    setFocusOn(isTouch ? null : field)
+  }
+
+  /** From the buttons under a station: one end is known. */
   function startTrip(ends: TripEnds) {
-    const isTouch = window.matchMedia("(pointer: coarse)").matches // there the keyboard would cover the map
-    setFocusOn(isTouch ? null : ends.from ? "to" : "from")
+    goOnIn(ends.from ? "to" : "from")
     setTwice(null)
     plan("top")
     open({ view: "trip", ...ends })
@@ -213,21 +236,23 @@ export function MetroView() {
     if (view === "trains" && !station) {
       return (
         <div className="metro-start space-y-5">
-          <p className="text-[15px] leading-6 text-soft" data-first>
-            {text.startHint}
-          </p>
+          {recentStations.length > 0 ? <RecentStations recent={recentStations} onStation={leadTo} /> : <p className="text-[15px] leading-6 text-soft">{text.startHint}</p>}
           {times && today && now && <times.CommuteGlance date={today} time={now} onTrip={openTrip} />}
           {times && today && now ? <times.LinesNow date={today} time={now} onStation={pickStation} onTrain={openTrain} /> : <LinesList figures={null} />}
         </div>
       )
     }
-    if (view === "trip" && !hasTrip) return <p className="text-[16px] leading-6">{tripHint}</p>
+    if (view === "trip" && !hasTrip) {
+      if (from || to) return null
+      return <RecentTrips trips={recentTrips.trips} onTrip={(last) => fillTrip({ from: last.from.id, to: last.to.id }, null, true)} onClear={recentTrips.clear} />
+    }
     if (!times || !today || !now) return <AnswerLoading />
     if (view === "commute") return <times.CommutePanel date={today} time={now} onTrip={openTrip} />
     if (view === "guide") return <times.GuidePanel key={topic} topic={topic} today={today} station={link.station ?? "old_high_court"} onTopic={openTopic} onStation={leadTo} />
     if (view === "trains" && station) {
       return (
         <times.StationPanel
+          key={station.id}
           station={station}
           rows={board}
           date={today}
@@ -299,7 +324,7 @@ export function MetroView() {
               />
             </div>
           )}
-          {view === "trip" && <TripFields from={from} to={to} focusOn={focusOn} onChange={pickTrip} />}
+          {view === "trip" && <TripFields key={focusOn} from={from} to={to} focusOn={focusOn} onChange={pickTrip} />}
           {view === "trip" && today && now && <WhenFields when={when} today={today} now={now} onChange={(next) => adjust({ ...link, when: next })} />}
           {twice && (
             <p role="alert" className="text-[15px] leading-6 text-warning">
@@ -313,6 +338,20 @@ export function MetroView() {
             </p>
           )}
           {holiday && view !== "guide" && <HolidayNote holiday={holiday} isToday />}
+          {view === "trip" && !hasTrip && <p className="text-[16px] leading-6">{tripHint}</p>}
+          {view === "trip" && (
+            <NearestStation
+              key={handPicks}
+              label={text.fromNearest}
+              hasButton={!from}
+              onFound={(id, position) => {
+                setHere(position)
+                // not away from what is being typed while the position was looked for
+                if (!to && !(document.activeElement instanceof HTMLInputElement)) goOnIn("to")
+                fillTrip({ from: id }, null, true)
+              }}
+            />
+          )}
           {answer()}
         </div>
       </div>

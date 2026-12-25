@@ -3,15 +3,25 @@
 /**
  * nearest-station.tsx: the button that finds the metro station nearest to the visitor. The
  * station is worked out here, from the position hooks/use-my-position.ts asks the browser for. It is
- * two cells of the grid around it: the button beside the search, and what it found under both.
+ * two parts, for the layout around it: the button beside the search or over the whole width, and
+ * under it what was found.
  */
 
 import { LocateFixed } from "lucide-react"
 import { type Position, useMyPosition } from "@/hooks/use-my-position"
 import { useText } from "@/hooks/use-text"
 import { nearestOfAll } from "@/lib/metro-nearest"
+import { cn } from "@/lib/utils"
 
-export function NearestStation({ onFound }: { onFound: (stationId: string, here: Position) => void }) {
+interface NearestStationProps {
+  /** Written on a wide button of its own. Without it, it is the short one beside the search. */
+  label?: string
+  /** Once the start of a trip is filled in the button goes, and what it found stays to read. */
+  hasButton?: boolean
+  onFound: (stationId: string, here: Position) => void
+}
+
+export function NearestStation({ label, hasButton = true, onFound }: NearestStationProps) {
   const text = useText()
   const { isAsking, answer, find } = useMyPosition((here) => {
     const nearest = nearestOfAll(here.lat, here.lon)
@@ -21,10 +31,17 @@ export function NearestStation({ onFound }: { onFound: (stationId: string, here:
 
   return (
     <>
-      <button type="button" className="btn btn-primary btn-tall" aria-label={isAsking ? text.findingYou : text.nearestStation} onClick={find}>
-        <LocateFixed className={isAsking ? "size-[18px] animate-spin motion-reduce:animate-none" : "size-[18px]"} strokeWidth={2} aria-hidden />
-        {text.nearest}
-      </button>
+      {hasButton && (
+        <button
+          type="button"
+          className={cn("btn btn-tall", label ? "btn-secondary w-full" : "btn-primary")}
+          aria-label={isAsking ? text.findingYou : (label ?? text.nearestStation)}
+          onClick={find}
+        >
+          <LocateFixed className={cn("size-[18px]", isAsking && "animate-spin motion-reduce:animate-none")} strokeWidth={2} aria-hidden />
+          {label ?? text.nearest}
+        </button>
+      )}
       <p role="status" className="col-span-2 text-sm leading-5 text-soft empty:hidden">
         {answer?.kind === "problem" && `${text.noPosition[answer.problem]} ${text.searchInstead}`}
         {answer?.kind === "found" && `${text.nearestIs(text.name(answer.found.station), text.distance(answer.found.metres))}${answer.isRough ? ` ${text.roughPosition}` : ""}`}
