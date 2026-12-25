@@ -5,6 +5,7 @@
  */
 
 import { expect, test, type Page, type Route } from "@playwright/test"
+import { trainsAt } from "../../lib/metro-trains"
 
 const NOW = new Date("2026-12-23T09:10:00Z")
 const PHONE = { width: 375, height: 740 }
@@ -422,6 +423,58 @@ test("the last stations and trips are there again with one tap, and can be delet
   await menu(page, "Trip").click()
   await page.getByRole("button", { name: "Recent trips: Delete" }).click()
   await expect(last).toHaveCount(0)
+})
+
+test("a phone in a train measures how late it is, and the link takes that along", async ({ page, context }) => {
+  await prepare(page)
+  await context.grantPermissions(["geolocation", "clipboard-read", "clipboard-write"])
+  // where a train should have been 4 minutes ago. By the timetable it is still on its way too.
+  const onTheirWay = new Set(trainsAt(NOW).filter(({ between }) => between.share < 1).map(({ id }) => id))
+  const late = trainsAt(new Date(NOW.getTime() - 250_000)).find(({ id, line, isStopped }) => line !== "blue" && !isStopped && onTheirWay.has(id))!
+  await context.setGeolocation({ latitude: late.lat, longitude: late.lon, accuracy: 12 })
+  const sent: string[] = []
+  page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`))
+  await page.goto("/")
+  await page.getByRole("button", { name: "I'm on a train now" }).click()
+  await expect(page.getByRole("main")).toContainText("Which one are you on?")
+  await page.getByRole("button", { name: new RegExp(`^\\w+ Line towards ${late.towards}`) }).click()
+  await expect(train(page)).toContainText(`4${NBSP}min behind the timetable`)
+  await expect(train(page)).toContainText(`Measured by your phone at 2:40${NBSP}pm. The times below go by that.`)
+  await train(page).getByRole("button", { name: "Copy link to this train" }).click()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  expect(link).toMatch(/\/\?train=[^&]+&late=4&seen=2026-12-23T14:40$/)
+  expect(`${link} ${sent.join(" ")}`).not.toMatch(new RegExp(`${late.lat.toFixed(3)}|${late.lon.toFixed(3)}`)) // the position goes nowhere
+  await train(page).getByRole("button", { name: "Stop measuring" }).click()
+  await expect(train(page)).toContainText("Placed by the timetable")
+  await expect(train(page)).not.toContainText("behind the timetable")
+
+  // whoever gets the link sees it too, for an hour
+  await page.goto(link)
+  await expect(train(page)).toContainText(`4${NBSP}min behind the timetable`)
+  await expect(train(page)).toContainText(`Measured at 2:40${NBSP}pm by the phone of someone on this train.`)
+  await page.goto(link.replace("T14:40", "T13:30"))
+  await expect(train(page)).toContainText("Placed by the timetable")
+})
+
+test("a phone that is not in the train, or has no exact position, measures nothing", async ({ page, context }) => {
+  await prepare(page)
+  await context.grantPermissions(["geolocation"])
+  const running = trainsAt(NOW).find(({ line, between }) => line === "red" && between.share < 1)!
+  await context.setGeolocation({ latitude: running.lat, longitude: running.lon, accuracy: 900 }) // as in a tunnel
+  await page.goto(`/?train=${running.id}`)
+  await page.getByRole("button", { name: "I'm on this train" }).click()
+  await expect(train(page)).toContainText("Your phone has no exact position here.")
+  await expect(train(page)).toContainText("Placed by the timetable")
+  await context.setGeolocation({ latitude: running.lat, longitude: running.lon, accuracy: 10 }) // above ground again
+  await expect(train(page)).toContainText("Measured by your phone")
+  await context.setGeolocation({ latitude: running.lat, longitude: running.lon, accuracy: 900 }) // the next tunnel
+  await expect(train(page)).toContainText("It goes on from the last measurement.")
+  await expect(train(page)).toContainText("Measured by your phone")
+  // far from every line
+  await context.setGeolocation({ latitude: 23.05, longitude: 72.45, accuracy: 10 })
+  await page.goto("/")
+  await page.getByRole("button", { name: "I'm on a train now" }).click()
+  await expect(page.getByRole("main")).toContainText("Your phone isn't beside a metro line")
 })
 
 test("without permission for the position the page says so and keeps working", async ({ page, context }) => {
