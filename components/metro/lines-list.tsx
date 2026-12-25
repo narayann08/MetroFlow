@@ -39,6 +39,10 @@ export function LinesList({ figures, onStation, onTrain }: LinesListProps) {
       <h2 tabIndex={-1} className="sign text-xl">
         {text.metroNow}
       </h2>
+      {/* the mouse finds the names by itself, and a screen reader says them */}
+      <p className="mt-1 hidden text-sm text-soft pointer-coarse:block" aria-hidden>
+        {text.fingerHint}
+      </p>
       <ul className="readout mt-2 divide-y divide-border" aria-busy={figures === null}>
         {LINE_IDS.map((line) => {
           const now = figures?.[line]

@@ -71,6 +71,8 @@ export interface Words {
   offline: string
   holiday: (name: string, day: "today" | "tomorrow" | "other") => string
   metroNow: string
+  /** Under it, on a touch screen: how to see the names of the stations. */
+  fingerHint: string
   sources: string
   allSources: string
   loadingTimes: string
@@ -292,6 +294,7 @@ export const en: Words = {
   offline: "You have no internet. The times, the trips and the trains work without it, only the streets on the map are missing.",
   holiday: (name, day) => `${name} is a public holiday, so trains may run differently ${day === "other" ? "that day" : day}.`,
   metroNow: "Trains by the timetable",
+  fingerHint: "Touch a line to see the names of its stations. On the map, hold your finger down.",
   sources: "Trains are placed by the timetable, not by GPS. Timetable and fares: Gujarat Metro (GMRC). MetroFlow is not connected to GMRC.",
   allSources: "How sure the times are, and all sources",
   loadingTimes: "Loading the metro times",

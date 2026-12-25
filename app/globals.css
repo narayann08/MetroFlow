@@ -501,16 +501,22 @@
   border: 3px solid var(--ink);
 }
 /* What can be pressed: the room around each stop, which names it under the pointer, and the trains. */
-.strip-track button {
+.strip[data-pressable="true"] {
+  touch-action: pan-y pinch-zoom; /* a finger that goes sideways reads the names */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.strip-stop {
   position: absolute;
   top: -4px;
   bottom: -4px;
   translate: -50%;
 }
-.strip-track button:hover {
+.strip-stop:is(:hover, [data-named="true"]) {
   z-index: 2;
 }
-.strip-track button:hover::before {
+.strip-stop:is(:hover, [data-named="true"])::before {
   position: absolute;
   inset: 0 calc(50% - 8px);
   border: 3px solid var(--ink);
@@ -518,7 +524,13 @@
   background: #ffffff;
   content: "";
 }
-.strip-track button::after {
+@media (hover: none) {
+  /* a phone keeps the stop that was touched first "hovered" while the finger slides on */
+  .strip-stop:not([data-named="true"])::before {
+    display: none;
+  }
+}
+.strip-stop::after {
   position: absolute;
   bottom: calc(100% + 4px);
   left: 50%;
@@ -535,9 +547,45 @@
   content: attr(data-name);
 }
 @media (hover: hover) {
-  .strip-track button:hover::after {
+  .strip-stop:hover:not([data-named="true"])::after {
     display: block;
   }
+}
+/* The name for a finger: high enough to be seen above it, and big enough to be tapped. */
+.strip-name {
+  position: absolute;
+  bottom: calc(100% + 24px);
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  translate: calc(var(--place) * -100%);
+  padding: 8px 14px 5px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.strip-name::before {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+/* the arrow says that it leads somewhere */
+.strip-name::after,
+.leaflet-tooltip.mf-finger-label::after {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+  content: "";
 }
 .strip .train[data-pressable="true"] {
   cursor: pointer;
@@ -829,6 +877,11 @@
 .mf-metro-stop:hover i {
   scale: 1.2;
 }
+/* The one whose name a finger has called up. */
+.mf-metro-stop[data-held] i {
+  scale: 1.5;
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 3.5px var(--foreground);
+}
 .mf-metro-stop i[data-faded="true"] {
   opacity: 0.4;
 }
@@ -998,6 +1051,28 @@
 .leaflet-tooltip.mf-map-label span + span,
 .mf-train em + em {
   color: color-mix(in srgb, #ffffff 78%, transparent);
+}
+
+/* The name a finger has called up (components/metro/metro-map-finger.tsx). A tap on it opens the station. */
+.leaflet-tooltip.mf-map-label.mf-finger-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 5px 12px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  pointer-events: auto;
+}
+.leaflet-container[data-finger] .mf-map-label:not(.mf-finger-label) {
+  display: none; /* one label is enough */
+}
+@media (pointer: coarse) {
+  .mf-metro-map .leaflet-container {
+    user-select: none; /* a finger that rests would choose the text under it */
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 .mf-here i {

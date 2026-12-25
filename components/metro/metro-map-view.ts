@@ -5,12 +5,12 @@
 
 import L from "leaflet"
 
-const NUMBER_ROOM = 56 // the number of trains lies across the top
+export const NUMBER_ROOM = 56 // the number of trains lies across the top
 const CREDIT_ROOM = 46 // and the map's credit along the bottom
 const STILL_MS = 120
 
 /** What lies in the corners of the map, width and height with some room around it: + and -, the number of trains, and the map's credit. */
-const BUTTONS: L.PointTuple = [60, 104]
+export const BUTTONS: L.PointTuple = [60, 104]
 const NUMBER: L.PointTuple = [264, 52]
 const CREDIT: L.PointTuple = [160, 24]
 const PANEL_OVER = 16 // the panel's round corners lie over this much of the map

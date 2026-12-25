@@ -4,7 +4,7 @@
  * The clock is Wednesday 23 December 2026, 2:40 pm.
  */
 
-import { expect, test, type Page, type Route } from "@playwright/test"
+import { expect, test, type Browser, type Locator, type Page, type Route } from "@playwright/test"
 import { trainsAt } from "../../lib/metro-trains"
 
 const NOW = new Date("2026-12-23T09:10:00Z")
@@ -785,6 +785,69 @@ test("on a small phone, a tap on a station opens that station and not the one be
     return at.y + at.height < (await page.locator("[data-panel]").boundingBox())!.y
   }
   await expect.poll(isInSight).toBe(true)
+  await page.close()
+})
+
+/** A phone, and a finger that can rest and slide: Playwright's own can only tap. */
+async function phoneWithFinger(browser: Browser) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })
+  await prepare(page)
+  await page.goto("/")
+  await expect(map(page).locator(".mf-train").first()).toBeAttached()
+  const cdp = await page.context().newCDPSession(page)
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number }[]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints })
+  const middleOf = async (thing: Locator) => {
+    const { x, y, width, height } = (await thing.boundingBox())!
+    return { x: x + width / 2, y: y + height / 2 }
+  }
+  return {
+    page,
+    down: async (thing: Locator) => send("touchStart", [await middleOf(thing)]),
+    slideTo: async (thing: Locator) => send("touchMove", [await middleOf(thing)]),
+    up: () => send("touchEnd", []),
+    tap: async (thing: Locator) => {
+      const { x, y } = await middleOf(thing)
+      await page.touchscreen.tap(x, y)
+    },
+  }
+}
+
+test("on a phone, a finger on a drawn line gets the names of its stops, and a tap on a name opens the station", async ({ browser }) => {
+  const { page, down, slideTo, up, tap } = await phoneWithFinger(browser)
+  const stop = (name: string) => page.locator(`.strip-stop[data-name="${name}"]`).first()
+  const name = page.locator(".strip-name")
+  await expect(page.getByRole("main")).toContainText("Touch a line to see the names of its stations")
+  await stop("Paldi").evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }))
+  await tap(stop("Paldi"))
+  await expect(name).toHaveText("Paldi")
+  await expect(page).toHaveURL(/:\d+\/$/) // nothing has opened yet
+  await down(stop("Paldi"))
+  await slideTo(stop("Gandhigram"))
+  await expect(name).toHaveText("Gandhigram")
+  await slideTo(stop("APMC"))
+  await expect(name).toHaveText("APMC")
+  await up()
+  await tap(name)
+  await expect(board(page, "APMC")).toBeVisible()
+  await page.close()
+})
+
+test("on a phone, a finger that rests on the map gets the names there, and a tap on a name opens the station", async ({ browser }) => {
+  const { page, down, slideTo, up, tap } = await phoneWithFinger(browser)
+  const name = map(page).locator(".mf-finger-label")
+  await down(stationOnMap(page, "GIFT City"))
+  await expect(name).toHaveText("GIFT City")
+  await slideTo(stationOnMap(page, "Mahatma Mandir"))
+  await expect(name).toHaveText("Mahatma Mandir")
+  // not under the buttons at the top of the map
+  const [label, buttons] = [(await name.boundingBox())!, (await map(page).locator(".leaflet-bar").boundingBox())!]
+  expect(label.x >= buttons.x + buttons.width || label.y >= buttons.y + buttons.height).toBe(true)
+  await up()
+  await expect(name).toHaveText("Mahatma Mandir") // it stays, and nothing has opened yet
+  await expect(page).toHaveURL(/:\d+\/$/)
+  await tap(name)
+  await expect(board(page, "Mahatma Mandir")).toBeVisible()
+  await expect(name).toHaveCount(0)
   await page.close()
 })
 

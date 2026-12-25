@@ -60,8 +60,15 @@ function nearestTrain(map: L.Map, trains: Map<string, TrainMarker>, point: L.Poi
   return near
 }
 
-/** The place of a click or the pointer, and what is on top there. */
-function whereMeant(map: L.Map, event: MouseEvent): { target: Element | null; clientX: number; clientY: number } {
+/** A place on the screen, and what is on top there. */
+interface Spot {
+  target: Element | null
+  clientX: number
+  clientY: number
+}
+
+/** The place of a click or the pointer. */
+function whereMeant(map: L.Map, event: MouseEvent): Spot {
   const finger = fingers.get(map.getContainer())
   if (finger && Math.abs(event.timeStamp - finger.timeStamp) < JUST_NOW_MS) {
     const { clientX, clientY } = finger
@@ -72,12 +79,17 @@ function whereMeant(map: L.Map, event: MouseEvent): { target: Element | null; cl
 
 /** Null where there is nothing. */
 export function meantBy(map: L.Map, trains: Map<string, TrainMarker>, event: MouseEvent): Meant {
-  const { target, clientX, clientY } = whereMeant(map, event)
+  const spot = whereMeant(map, event)
   if (event.type === "click" && event.detail === 0) {
     // a click by a screen reader is on the button itself, without a place
-    const id = target?.closest<HTMLElement>(".mf-metro-stop")?.dataset.station
+    const id = spot.target?.closest<HTMLElement>(".mf-metro-stop")?.dataset.station
     return id ? { kind: "station", id } : null
   }
+  return meantAt(map, trains, spot)
+}
+
+/** The same for a place on the screen, where a finger is for example. */
+export function meantAt(map: L.Map, trains: Map<string, TrainMarker>, { target, clientX, clientY }: Spot): Meant {
   const point = L.DomEvent.getMousePosition({ clientX, clientY } as MouseEvent, map.getContainer())
   const station = nearestStation(map, point, target)
   if (station.id && station.distance <= ON_DOT) return { kind: "station", id: station.id }

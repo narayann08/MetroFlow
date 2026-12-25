@@ -5,6 +5,7 @@
  */
 
 import { lineBetween } from "@/components/metro/line-mark"
+import { useStripFinger } from "@/components/metro/use-strip-finger"
 import { useText } from "@/hooks/use-text"
 import { LINES } from "@/lib/metro-lines"
 import type { StripTrain } from "@/lib/metro-strip"
@@ -19,7 +20,11 @@ interface LineStripProps {
   isRing: (station: Station) => boolean
   /** Trains both ways run beside the line, as on the map. One train alone runs on it, and is bigger. */
   isOneWay?: boolean
-  /** With these, the stops and the trains can be pressed. For the mouse only: the map and the search do the same. */
+  /**
+   * With these, the stops and the trains can be pressed. The mouse sees a stop's name before it
+   * clicks. A finger gets the name first, and a tap on that opens the station.
+   * Not for the keyboard: the map and the search do the same.
+   */
   onStation?: (stationId: string) => void
   onTrain?: (trainId: string) => void
 }
@@ -27,11 +32,13 @@ interface LineStripProps {
 export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, onTrain }: LineStripProps) {
   const text = useText()
   const last = stops.length - 1
+  const { named, track, handlers, isFinger } = useStripFinger(stops.length)
+  const namedStop = named === null ? undefined : stops[named]
   /** The colour of the track to the next stop: a train to Gandhinagar goes on from the Red to the Yellow Line. */
   const colors = stops.slice(1).map((stop, index) => LINES[lineBetween(stops[index], stop)].color)
   return (
-    <div className="strip" data-one-way={isOneWay} aria-hidden>
-      <div className="strip-track">
+    <div className="strip" data-one-way={isOneWay} data-pressable={!!onStation} aria-hidden {...(onStation && handlers)}>
+      <div ref={track} className="strip-track">
         {colors.map((color, index) => (
           <u key={index} style={{ left: percent(index / last), width: percent(1 / last), backgroundColor: color }} />
         ))}
@@ -44,9 +51,11 @@ export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, 
               key={stop.id}
               type="button"
               tabIndex={-1}
+              className="strip-stop"
               data-name={text.name(stop)}
+              data-named={index === named}
               style={{ left: percent(index / last), width: `min(28px, ${percent(1 / last)})`, "--place": index / last } as React.CSSProperties}
-              onClick={() => onStation(stop.id)}
+              onClick={() => !isFinger.current && onStation(stop.id)}
             />
           ))}
         {trains.map(({ id, place, isForward }) => (
@@ -61,6 +70,17 @@ export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, 
             />
           </span>
         ))}
+        {onStation && namedStop && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="strip-name"
+            style={{ left: percent(named! / last), "--place": named! / last } as React.CSSProperties}
+            onClick={() => onStation(namedStop.id)}
+          >
+            {text.name(namedStop)}
+          </button>
+        )}
       </div>
     </div>
   )

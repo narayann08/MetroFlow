@@ -5,6 +5,7 @@
  * track, the 54 stations, and the trains where the timetable has them.
  *
  * A station is a button: click, tap or Enter chooses it. A train can be clicked or tapped too.
+ * The mouse sees a name by lying over a station or a train, a finger by holding still there.
  * The ends of the lines and the stations to change at are named first, the rest as soon as
  * there is room.
  * With a trip, its part of the track stands out and everything else fades.
@@ -19,6 +20,7 @@ import { AttributionControl, MapContainer, Marker, Polyline, TileLayer, useMap, 
 import { lineBetween } from "@/components/metro/line-mark"
 import { TrainLabel } from "@/components/metro/metro-map-label"
 import type { ComingTrain, MetroMapProps } from "@/components/metro/metro-map"
+import { FingerLabel } from "@/components/metro/metro-map-finger"
 import { placeNames, type Named, type NamePlace } from "@/components/metro/metro-map-names"
 import { meantBy, watchFinger } from "@/components/metro/metro-map-pointer"
 import { sizeAt, sizeStyle, trainRoom, type Size } from "@/components/metro/metro-map-sizes"
@@ -561,6 +563,7 @@ export default function MetroMapInner({
         <MetroTrains trainsRef={trainsRef} tripParts={parts} trainId={trainId} late={late} coming={coming} onCount={setTrainCount} />
         <FollowTrain trainsRef={trainsRef} trainId={trainId} hasButton={isMoved} />
         <TrainLabel trainsRef={trainsRef} trainId={trainId} />
+        <FingerLabel trainsRef={trainsRef} onSelect={onSelect} onSelectTrain={onSelectTrain} />
         <Taps trainsRef={trainsRef} onSelect={onSelect} onSelectTrain={onSelectTrain} />
       </MapContainer>
       {trainCount !== null && (
