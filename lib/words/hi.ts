@@ -35,7 +35,7 @@ export const hi: Words = {
   kilometres: (kilometres) => `लगभग ${kilometres}\u00a0किमी`,
 
   stationLabel: "मेट्रो स्टेशन",
-  searchPlaceholder: "स्टेशन, अस्पताल, कॉलेज, सोसायटी",
+  searchPlaceholder: "स्टेशन या जगह",
   nothingFound: "ऐसा कोई स्टेशन या जगह नहीं मिली",
   clear: (label) => `${label} साफ़ करें`,
   recent: "पहले चुने हुए",

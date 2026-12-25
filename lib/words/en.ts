@@ -246,7 +246,7 @@ export const en: Words = {
   kilometres: (kilometres) => `about ${kilometres}\u00a0km`,
 
   stationLabel: "Metro station",
-  searchPlaceholder: "Station, hospital, college, society",
+  searchPlaceholder: "Station or place",
   nothingFound: "No station or place matches that",
   clear: (label) => `Clear ${label}`,
   recent: "Chosen before",

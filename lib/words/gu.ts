@@ -35,7 +35,7 @@ export const gu: Words = {
   kilometres: (kilometres) => `આશરે ${kilometres}\u00a0કિમી`,
 
   stationLabel: "મેટ્રો સ્ટેશન",
-  searchPlaceholder: "સ્ટેશન, હોસ્પિટલ, કૉલેજ, સોસાયટી",
+  searchPlaceholder: "સ્ટેશન અથવા સ્થળ",
   nothingFound: "આવું કોઈ સ્ટેશન કે સ્થળ મળ્યું નથી",
   clear: (label) => `${label} સાફ કરો`,
   recent: "પહેલાં પસંદ કરેલાં",
