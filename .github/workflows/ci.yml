@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # fails when a package that visitors get has a known serious hole
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run types
+      - name: Timetable, trips, fares and search
+        run: npm test
+      - run: npm run build
+      - name: Page tests in Chrome
+        run: npx playwright test
