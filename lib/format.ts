@@ -17,6 +17,12 @@ export function clock(hhmm: string): string {
   return minutes === 0 ? `${hour12}${NBSP}${suffix}` : `${hour12}:${String(minutes).padStart(2, "0")}${NBSP}${suffix}`
 }
 
+/** "18:05" -> "6:05", in a list that stands beside "6 pm" already. */
+export function clockInHour(hhmm: string): string {
+  const [hours, minutes] = hhmm.split(":")
+  return `${Number(hours) % 12 || 12}:${minutes}`
+}
+
 /** "every 10 min" -> "Every 10 min", at the start of a line. Gujarati and Hindi have no capitals. */
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 

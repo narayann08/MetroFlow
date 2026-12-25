@@ -14,6 +14,8 @@ import { lineStations } from "./metro/segmentTimings"
 export interface BoardRow {
   /** The line of the platform. A train to GIFT City is a Red Line train at Paldi. */
   line: LineId
+  /** The id of the very next station, where every train of this row goes first. */
+  nextStop: string
   /** "APMC", or every place where trains of this row still end today: "Mahatma Mandir or GIFT City". */
   towards: string
   /** Up to 3 next trains, "HH:MM". */
@@ -47,6 +49,7 @@ export function stationBoard(stationId: string, date: string, time: string): Boa
       if (!trip) return []
       return {
         line,
+        nextStop: neighbour,
         towards: trip.legs[0].towards,
         next: trip.isNextDay ? trip.next.slice(0, 1) : trip.next,
         ends: trip.isNextDay ? trip.ends.slice(0, 1) : trip.ends,

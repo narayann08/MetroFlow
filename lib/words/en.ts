@@ -23,10 +23,13 @@ export interface Words {
   // times
   about: string
   now: string
-  minutes: (minutes: number | string) => string
+  /** From an hour on, in hours and minutes. */
+  minutes: (minutes: number) => string
   inMinutes: (minutes: number, isAbout: boolean) => string
   every: (minutes: string, isAverage?: boolean) => string
   noTrainsNow: string
+  /** After the last one has left the end of the line. */
+  lastOnWay: (count: number) => string
   trains: (count: number) => string
   firstTrain: (time: string) => string
   firstTrainTomorrow: (time: string) => string
@@ -74,6 +77,12 @@ export interface Words {
   showTrain: string
   stopsAway: (stops: number, isAbout: boolean) => string
   atPlatform: (isAbout: boolean) => string
+  allTrains: string
+  /** Of today, before the hour it is now. */
+  goneTrains: (isShown: boolean) => string
+  everyDay: string
+  /** After the ends that have a letter: "M to Mahatma Mandir, G to GIFT City, the others to Koteshwar Road". */
+  othersTo: (end: string) => string
   tripFromHere: string
   tripToHere: string
   directions: string
@@ -89,6 +98,8 @@ export interface Words {
   day: string
   hour: string
   tripHints: Record<"both" | "from" | "to", string>
+  fromNearest: string
+  recentTrips: string
   twice: (station: string) => string
   nextTrain: (wait: string) => string
   lastTrainIn: (wait: string) => string
@@ -196,10 +207,11 @@ export const en: Words = {
 
   about: "about",
   now: "now",
-  minutes: (minutes) => `${minutes}\u00a0min`,
+  minutes: (minutes) => (minutes < 60 ? `${minutes}\u00a0min` : `${Math.floor(minutes / 60)}\u00a0h ${minutes % 60}\u00a0min`),
   inMinutes: (minutes, isAbout) => `in ${isAbout ? "about " : ""}${minutes}\u00a0min`,
   every: (minutes, isAverage) => `${isAverage ? "about every" : "every"} ${minutes}\u00a0min`,
   noTrainsNow: "no trains now",
+  lastOnWay: (count) => (count === 1 ? "last train on its way" : "last trains on their way"),
   trains: (count) => (count === 0 ? "none now" : many(count, "train", "trains")),
   firstTrain: (time) => `First train ${time}`,
   firstTrainTomorrow: (time) => `First train tomorrow, ${time}`,
@@ -251,6 +263,10 @@ export const en: Words = {
   showTrain: "Show this train",
   stopsAway: (stops, isAbout) => `${isAbout ? "About " : ""}${stops} ${stops === 1 ? "stop" : "stops"} away`,
   atPlatform: (isAbout) => (isAbout ? "At the platform about now" : "At the platform"),
+  allTrains: "All trains",
+  goneTrains: (isShown) => `${isShown ? "Hide" : "Show"} earlier trains`,
+  everyDay: "These trains run every day.",
+  othersTo: (end) => `the others to ${end}`,
   tripFromHere: "Trip from here",
   tripToHere: "Trip to here",
   directions: "Directions",
@@ -269,6 +285,8 @@ export const en: Words = {
     from: "Now choose where you start, here or on the map.",
     to: "Now choose where you get off, here or on the map.",
   },
+  fromNearest: "Start at the nearest station",
+  recentTrips: "Recent trips",
   twice: (station) => `${station} can't be both the start and the end. Choose another station.`,
   nextTrain: (wait) => `Next train ${wait}`,
   lastTrainIn: (wait) => `Last train ${wait}`,
@@ -394,7 +412,7 @@ export const en: Words = {
     "No train here is live: GMRC publishes no positions, so trains are placed by the timetable.",
     "GMRC prints exact times only for trains to and from Gandhinagar and GIFT City. Other Red Line trains can be a minute or two off. For the Blue Line it prints only how often trains run, so our times there are worked out from that and say \"about\".",
     "How full a train is, is a guess from the hour and the line. Nobody counts.",
-    "There are no accounts. Your language, card, daily trip and last searches are kept on this device only, and your position is never sent or kept.",
+    "There are no accounts. Your language, card, daily trip, last searches and recent trips are kept on this device only, and your position is never sent or kept.",
   ],
   credits: { times: "Timetable and fares", map: "Map, stations, track and places", typeface: "Typeface" },
 }

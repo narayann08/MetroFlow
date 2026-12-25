@@ -1,20 +1,24 @@
 /**
  * station-panel.tsx: one metro station: its name board, and for every line a band in its colour
  * with the minutes until the next train each way, where that is now, the trains after it and the
- * last one of the day. Blue Line rows say "about" and how often trains run, because GMRC prints
- * no times for them.
+ * last one of the day. All trains of the day open under it. Blue Line rows say "about" and how
+ * often trains run, because GMRC prints no times for them.
  */
 
-import { ChevronRight, Navigation } from "lucide-react"
+import { ChevronDown, ChevronRight, Navigation } from "lucide-react"
+import { useState } from "react"
 import { ApproachStrip } from "@/components/metro/approach-strip"
+import { DayTrains } from "@/components/metro/day-trains"
 import { countdown, CrowdNote, GiftCityBus } from "@/components/metro/notes"
 import { LineBand, StationSign } from "@/components/metro/station-sign"
 import { usePlaces } from "@/hooks/use-places"
 import { useText } from "@/hooks/use-text"
+import { addDays } from "@/lib/dates"
 import type { BoardRow } from "@/lib/metro-board"
 import { usualCrowd } from "@/lib/metro-crowd"
 import { LINE_IDS } from "@/lib/metro-lines"
 import type { Station } from "@/lib/metro/metroData"
+import { cn } from "@/lib/utils"
 import type { Text } from "@/lib/words"
 
 const PLACES_SHOWN = 6
@@ -58,38 +62,54 @@ interface RowProps {
 
 function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
   const text = useText()
+  const [showsAll, setShowsAll] = useState(false)
   const { main, beside } = nextTrain(row, now, text)
+  const direction = text.ride(text.lines[row.line], text.ends(row.towards))
   const hasEnds = row.towards.includes(" or ")
   const crowd = row.isNextDay ? null : usualCrowd(row.trainId, stationId, date, row.next[0])
   const last = row.last && !row.next.includes(row.last) ? text.lastTrain(text.said(row.last, row.isAbout), hasEnds && row.lastEnd ? text.ends(row.lastEnd) : null) : null
   return (
-    <li className={onShowTrain ? "relative -mx-4 px-4 py-4 transition-colors hover:bg-muted/60 sm:-mx-6 sm:px-6" : "py-4"}>
-      <h4 className="text-[16px] leading-6 font-medium">{text.capital(text.towards(text.ends(row.towards)))}</h4>
-      <p className="readout mt-1 flex flex-wrap items-baseline justify-between gap-x-3" data-first>
-        <span className={row.isNextDay ? "sign text-[20px] leading-7" : "sign text-[30px] leading-9"}>{main}</span>
-        {(beside || (hasEnds && !row.isNextDay && new Set(row.ends).size > 1)) && (
-          <span className="text-[17px] font-medium">
-            {beside} {hasEnds && new Set(row.ends).size > 1 && text.to(text.ends(row.ends[0]))}
-          </span>
+    <li>
+      <div className={cn("py-4", onShowTrain && "relative -mx-4 px-4 transition-colors hover:bg-muted/60 sm:-mx-6 sm:px-6")}>
+        <h4 className="text-[16px] leading-6 font-medium">{text.capital(text.towards(text.ends(row.towards)))}</h4>
+        <p className="readout mt-1 flex flex-wrap items-baseline justify-between gap-x-3" data-first>
+          <span className={row.isNextDay ? "sign text-[20px] leading-7" : "sign text-[30px] leading-9"}>{main}</span>
+          {(beside || (hasEnds && !row.isNextDay && new Set(row.ends).size > 1)) && (
+            <span className="text-[17px] font-medium">
+              {beside} {hasEnds && new Set(row.ends).size > 1 && text.to(text.ends(row.ends[0]))}
+            </span>
+          )}
+        </p>
+        {!row.isNextDay && (
+          <ApproachStrip stationId={stationId} trainId={row.trainId} isAbout={row.isAbout}>
+            {crowd && <CrowdNote crowd={crowd} />}
+          </ApproachStrip>
         )}
-      </p>
-      {!row.isNextDay && (
-        <ApproachStrip stationId={stationId} trainId={row.trainId} isAbout={row.isAbout}>
-          {crowd && <CrowdNote crowd={crowd} />}
-        </ApproachStrip>
-      )}
-      <div className="readout mt-2 text-[15px] leading-6">
-        <LaterTrains row={row} />
-        {row.every && <p className="text-sm leading-5 text-soft">{text.capital(text.every(row.every))}</p>}
-        {row.isNextDay && <p className="text-sm leading-5 text-soft">{text.lastHasGone}</p>}
-        <div className="flex items-end justify-between gap-3">
-          <p className="text-sm leading-5 text-soft">{last}</p>
+        <div className="readout mt-2 text-[15px] leading-6">
+          <LaterTrains row={row} />
+          <p className="flex flex-wrap justify-between gap-x-4 text-sm leading-5 text-soft">
+            {row.every && <span>{text.capital(text.every(row.every))}</span>}
+            {row.isNextDay && <span>{text.lastHasGone}</span>}
+            {last && <span>{last}</span>}
+          </p>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            className="relative z-10 inline-flex items-center gap-1 rounded-sm text-[15px] leading-5 font-semibold transition-colors hover:text-accent pointer-coarse:-my-3 pointer-coarse:py-3"
+            aria-expanded={showsAll}
+            aria-label={`${text.allTrains}, ${direction}`}
+            onClick={() => setShowsAll(!showsAll)}
+          >
+            {text.allTrains}
+            <ChevronDown className={cn("-mt-0.5 size-4 transition-transform motion-reduce:transition-none", showsAll && "rotate-180")} strokeWidth={2.5} aria-hidden />
+          </button>
           {onShowTrain && (
             // its area covers the whole row
             <button
               type="button"
               className="inline-flex shrink-0 items-center gap-0.5 text-[15px] leading-5 font-semibold after:absolute after:inset-0"
-              aria-label={`${text.showTrain}, ${text.ride(text.lines[row.line], text.ends(row.towards))}`}
+              aria-label={`${text.showTrain}, ${direction}`}
               onClick={onShowTrain}
             >
               {text.showTrain}
@@ -98,6 +118,7 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
           )}
         </div>
       </div>
+      {showsAll && <DayTrains line={row.line} stationId={stationId} nextStop={row.nextStop} day={row.isNextDay ? addDays(date, 1) : date} now={row.isNextDay ? null : now} />}
     </li>
   )
 }
@@ -139,7 +160,7 @@ interface StationPanelProps {
 export function StationPanel({ station, rows, date, time, running, onShowTrain, onStation, onTripFrom, onTripTo }: StationPanelProps) {
   const text = useText()
   return (
-    <section aria-label={text.name(station)}>
+    <section aria-label={text.name(station)} className="animate-fade">
       <StationSign station={station} />
       <div className="@container mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
         <button type="button" className="btn btn-primary px-1 pointer-coarse:h-11" onClick={onTripFrom}>
