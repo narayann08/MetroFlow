@@ -134,6 +134,46 @@ test("the next train moves on by itself, and after the last one it is tomorrow's
   await expect(north).toContainText(`First train tomorrow, 6:29${NBSP}am`)
 })
 
+test("all trains of a day open under a direction, hour by hour, also for another kind of day", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?station=paldi")
+  await board(page, "Paldi").getByRole("button", { name: "All trains, Red Line towards Koteshwar Road" }).click()
+  const red = board(page, "Paldi").getByRole("list", { name: "All trains" })
+  // from the hour it is now on, with the trains that go further than most
+  await expect(red.locator("> li").first()).toContainText(/^2\u00a0pm/)
+  await expect(red).toContainText("2:49")
+  await expect(red).toContainText("to GIFT City")
+  await expect(board(page, "Paldi")).toContainText("the others to Koteshwar Road")
+  await expect(board(page, "Paldi")).toContainText("These trains run every day.")
+  await page.getByRole("button", { name: "Show earlier trains" }).click()
+  await expect(red.locator("> li").first()).toContainText(/^6\u00a0am6:29/)
+  await page.getByRole("button", { name: "All trains, Red Line towards Koteshwar Road" }).click()
+  await expect(red).toHaveCount(0)
+
+  // the Blue Line runs differently on Sundays, and never without "about" and how often
+  await page.goto("/?station=thaltej")
+  await page.getByRole("button", { name: "All trains, Blue Line towards Vastral Gam" }).click()
+  const blue = board(page, "Thaltej").getByRole("list", { name: "All trains" })
+  await expect(blue.locator("> li").first()).toContainText(`2${NBSP}pmaboutevery 10${NBSP}min`)
+  await page.getByRole("radio", { name: "Sunday" }).click()
+  await expect(blue.locator("> li").first()).toContainText(`6${NBSP}amaboutevery 20${NBSP}min`)
+  await expect(blue).toContainText(`every 12${NBSP}min`)
+  // the train itself still opens from the row
+  await page.getByRole("button", { name: "Show this train, Blue Line towards Vastral Gam" }).click()
+  await expect(train(page)).toBeVisible()
+})
+
+test("after the last train has left, a line says so instead of how often trains run", async ({ page }) => {
+  await prepare(page)
+  await page.clock.setFixedTime(new Date("2026-12-23T23:10:00+05:30"))
+  await page.goto("/")
+  const lines = page.getByRole("main").getByRole("listitem")
+  await expect(lines.nth(1)).toContainText("last trains on their way")
+  await expect(lines.nth(1)).toContainText(`First train tomorrow, 6:15${NBSP}am`)
+  await expect(lines.nth(2)).toContainText("no trains now")
+  await expect(page.getByRole("main")).not.toContainText(/every \d/)
+})
+
 test("a trip between two stations has its trains, minutes, fare and steps, and can be turned round", async ({ page }) => {
   await prepare(page)
   await page.goto("/")
@@ -152,7 +192,7 @@ test("a trip between two stations has its trains, minutes, fare and steps, and c
   await expect(answer).toContainText(`Last train about${NBSP}11:02${NBSP}pm`)
   await expect(answer).not.toContainText(/saved|faster/i)
   const steps = answer.getByRole("list", { name: "Your trip" })
-  await expect(steps).toContainText("Change atOld High Court")
+  await expect(steps).toContainText(/Change atOld High CourtNext train in about \d+\u00a0min/)
   // the time at every stop on the way
   await steps.getByText("Blue Line towards Vastral Gam").click()
   await expect(steps.getByRole("listitem").filter({ hasText: /^Gurukul Road/ })).toHaveText(/^Gurukul Road2:4\d\u00a0pm$/)
@@ -318,6 +358,70 @@ test("the nearest station is found in the browser, and the position goes nowhere
   await expect(board(page, "Paldi")).toBeVisible()
   await expect(map(page)).toContainText("You are here")
   expect(sent.filter((request) => request.includes("23.0126") || request.includes("72.5611"))).toEqual([])
+})
+
+test("a trip can start at the nearest station", async ({ page, context }) => {
+  await prepare(page)
+  await context.grantPermissions(["geolocation"])
+  await context.setGeolocation({ latitude: 23.0126, longitude: 72.5611 })
+  await page.goto("/?view=trip")
+  await page.getByRole("button", { name: "Start at the nearest station" }).click()
+  await expect(field(page, "From")).toHaveValue("Paldi")
+  await expect(field(page, "To")).toBeFocused()
+  await expect(page.getByRole("main")).toContainText("Paldi is the nearest, about 650")
+  await page.keyboard.type("apmc")
+  await page.keyboard.press("Enter")
+  await expect(trip(page, "Paldi", "APMC")).toContainText("Next train")
+  // with the end chosen already, the trip is there at once
+  await page.goto("/?to=thaltej")
+  await page.getByRole("button", { name: "Start at the nearest station" }).click()
+  await expect(trip(page, "Paldi", "Thaltej").getByRole("heading", { level: 2 })).toBeFocused()
+  await expect(page.getByRole("button", { name: "Start at the nearest station" })).toHaveCount(0)
+})
+
+test("a trip that is chosen before the timetable has arrived still comes into view with it", async ({ page }) => {
+  await prepare(page)
+  await page.setViewportSize({ width: 375, height: 420 }) // so low that the answer is out of sight at first
+  let bringTimetable = () => {}
+  const isWanted = new Promise<void>((resolve) => (bringTimetable = resolve))
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const file = await route.fetch()
+    if ((await file.text()).includes("stationTimes")) await isWanted
+    await route.fulfill({ response: file })
+  })
+  await page.goto("/?view=trip")
+  await choose(page, "From", "thaltej")
+  await choose(page, "To", "paldi")
+  await expect(page).toHaveURL(/from=thaltej&to=paldi$/)
+  const answer = trip(page, "Thaltej", "Paldi").getByRole("heading", { level: 2 })
+  await expect(answer).toHaveCount(0)
+  bringTimetable()
+  await expect(answer).toBeInViewport({ ratio: 1 })
+})
+
+test("the last stations and trips are there again with one tap, and can be deleted", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/")
+  await expect(page).toHaveTitle(/^MetroFlow \| /)
+  await choose(page, "Metro station", "vadaj")
+  await expect(page).toHaveTitle("Vadaj | MetroFlow")
+  await page.goto("/")
+  await page.getByRole("group", { name: "Chosen before" }).getByRole("button", { name: "Vadaj" }).click()
+  await expect(board(page, "Vadaj")).toBeVisible()
+
+  await page.goto("/?view=trip")
+  await choose(page, "From", "thaltej")
+  await choose(page, "To", "paldi")
+  await expect(page).toHaveTitle("Thaltej to Paldi | MetroFlow")
+  await page.getByRole("button", { name: "Swap From and To" }).click()
+  await menu(page, "Trip").click() // the open stop, pressed again, starts over
+  const last = page.getByRole("button", { name: /^(Paldi to Thaltej|Thaltej to Paldi)$/ })
+  await expect(last).toHaveText(["Paldi to Thaltej"]) // there and back count as one
+  await last.click()
+  await expect(trip(page, "Paldi", "Thaltej")).toBeVisible()
+  await menu(page, "Trip").click()
+  await page.getByRole("button", { name: "Recent trips: Delete" }).click()
+  await expect(last).toHaveCount(0)
 })
 
 test("without permission for the position the page says so and keeps working", async ({ page, context }) => {
