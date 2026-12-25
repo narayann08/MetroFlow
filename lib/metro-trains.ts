@@ -85,6 +85,22 @@ function pointAt({ points, km }: Track, distance: number): TrackPoint {
   return [lat + (points[next][0] - lat) * share, lon + (points[next][1] - lon) * share]
 }
 
+/** Where a place is beside the track from one station to the next: how far off it, and how much of the way it has gone, 0 to 1. */
+export function besideTrack(from: string, to: string, place: TrackPoint): { offKm: number; share: number } {
+  const { points, km } = tracks.get(`${from}-${to}`)!
+  let best = { offKm: Infinity, share: 0 }
+  for (let i = 1; i < points.length; i++) {
+    const way = kmBetween(points[i - 1], points[i])
+    const off = kmBetween(points[i - 1], place)
+    const length = Math.hypot(way.east, way.north)
+    // the point of this straight piece that is nearest to the place
+    const part = length === 0 ? 0 : Math.max(0, Math.min((off.east * way.east + off.north * way.north) / length ** 2, 1))
+    const offKm = Math.hypot(off.east - way.east * part, off.north - way.north * part)
+    if (offKm < best.offKm) best = { offKm, share: (km[i - 1] + part * length) / km[km.length - 1] }
+  }
+  return best
+}
+
 function bearingAt(track: Track, distance: number): number {
   const { east, north } = kmBetween(pointAt(track, distance - LOOK_KM), pointAt(track, distance + LOOK_KM))
   return ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360
@@ -113,9 +129,15 @@ function toTrain(position: TrainPosition): MetroTrain[] {
   ]
 }
 
-/** Where every train should be at this moment, by the timetable. */
-export function trainsAt(moment: Date): MetroTrain[] {
-  return getCurrentTrainPositions(moment).flatMap(toTrain)
+/** The moment for which the timetable has a train where it is now: a late train is where it should have been that long ago. */
+export const asIfOnTime = (moment: Date, secondsLate: number) => new Date(moment.getTime() - secondsLate * 1000)
+
+/** Where every train should be at this moment, by the timetable. One whose lateness was measured is where it really is. */
+export function trainsAt(moment: Date, late: { trainId: string; seconds: number } | null = null): MetroTrain[] {
+  const trains = getCurrentTrainPositions(moment)
+  if (!late) return trains.flatMap(toTrain)
+  const measured = getCurrentTrainPositions(asIfOnTime(moment, late.seconds)).filter(({ id }) => id === late.trainId)
+  return [...trains.filter(({ id }) => id !== late.trainId), ...measured].flatMap(toTrain)
 }
 
 /** A whole line's track, end to end. */

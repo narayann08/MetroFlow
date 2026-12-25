@@ -3,7 +3,7 @@
  */
 
 // relative paths, not "@/": the metro tests run without that shortcut
-import { trainsAt, type MetroTrain } from "./metro-trains"
+import { asIfOnTime, trainsAt, type MetroTrain } from "./metro-trains"
 import { minuteAt } from "./metro-trip"
 import { stations, type Station } from "./metro/metroData"
 import { trainSchedules } from "./metro/timetable"
@@ -17,16 +17,19 @@ export interface TrainRun {
   at: number
 }
 
-const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+const toTime = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
 
 /** Where it is on its way, counted in stops: 2.5 is halfway from the third stop to the fourth. */
 export const placeInRun = ({ train, at }: TrainRun) => (train.isStopped ? at : at - 1 + train.between.share)
 
-/** The train with this id at this moment. Null when it isn't running (any more). */
-export function trainRun(trainId: string, moment: Date): TrainRun | null {
-  const train = trainsAt(moment).find(({ id }) => id === trainId)
+/**
+ * The train with this id at this moment. Null when it isn't running (any more). When its lateness was
+ * measured (metro-measure.ts), its place and its times go by that.
+ */
+export function trainRun(trainId: string, moment: Date, secondsLate = 0): TrainRun | null {
+  const train = trainsAt(asIfOnTime(moment, secondsLate)).find(({ id }) => id === trainId)
   const schedule = trainSchedules.find(({ id }) => id === trainId)
   if (!train || !schedule) return null
-  const stops = schedule.stations.map((id) => ({ station: stations[id], time: toTime(minuteAt(schedule, id)) }))
+  const stops = schedule.stations.map((id) => ({ station: stations[id], time: toTime(minuteAt(schedule, id) + Math.round(secondsLate / 60)) }))
   return { train, stops, at: stops.findIndex(({ station }) => station.name === train.nextStop) }
 }

@@ -108,7 +108,7 @@ describe("where they are", () => {
 describe("what they are called", () => {
   /** The lines a train is on during its trip, in order, with the stations it stops at on each. */
   function tripOf(towards: string) {
-    const first = [...moments(WEDNESDAY, 60)].flatMap(trainsAt).find((train) => train.towards === towards)!
+    const first = [...moments(WEDNESDAY, 60)].flatMap((moment) => trainsAt(moment)).find((train) => train.towards === towards)!
     const lines = new Map<LineId, Set<string>>()
     for (const moment of moments(WEDNESDAY, 15)) {
       const train = trainsAt(moment).find((other) => other.id === first.id)
