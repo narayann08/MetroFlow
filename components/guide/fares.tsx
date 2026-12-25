@@ -5,7 +5,7 @@
 import { useState } from "react"
 import { StationPicker } from "@/components/metro/station-picker"
 import { useText } from "@/hooks/use-text"
-import { rupees } from "@/lib/format"
+import { rupees, withCard } from "@/lib/format"
 import { fareBetween, faresFrom } from "@/lib/guide"
 import { stations } from "@/lib/metro/metroData"
 
@@ -27,7 +27,7 @@ export function Fares({ start }: { start: string }) {
           <span className="mt-1 flex flex-wrap items-baseline gap-x-4">
             <span className="sign text-3xl">{rupees(fare)}</span>
             <span className="text-lg font-semibold">
-              {rupees(fare * 0.9)} {text.withCard}
+              {rupees(withCard(fare))} {text.withCard}
             </span>
           </span>
         </p>

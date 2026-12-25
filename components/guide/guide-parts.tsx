@@ -27,7 +27,7 @@ export function Paragraphs({ lines }: { lines: string[] }) {
 function LineDots({ station }: { station: Station }) {
   const text = useText()
   return (
-    <span className="flex shrink-0 gap-1">
+    <span className="flex min-w-7 shrink-0 gap-1">
       {station.lines.map((line) => (
         <i key={line} title={text.lines[line]} className="size-3 rounded-full" style={{ backgroundColor: LINES[line].color }} />
       ))}

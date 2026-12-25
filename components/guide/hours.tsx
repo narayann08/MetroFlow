@@ -10,6 +10,7 @@ import { useText } from "@/hooks/use-text"
 import { clock, wholeHour } from "@/lib/format"
 import { blueLineHours, DAY_KINDS, dayKindOf, lineHours } from "@/lib/guide"
 import { LINE_IDS } from "@/lib/metro-lines"
+import { cn } from "@/lib/utils"
 
 export function Hours({ today }: { today: string }) {
   const text = useText()
@@ -33,7 +34,8 @@ export function Hours({ today }: { today: string }) {
             </tr>
             {lineHours(line, kind, today).map(({ from, first, last }) => (
               <tr key={from.id} className="align-baseline last:[&>*]:pb-3">
-                <th scope="row" className="pr-2 font-medium">
+                {/* beside the time, not the "about" above it */}
+                <th scope="row" className={cn("pr-2 font-medium", line === "blue" && "align-bottom")}>
                   {text.name(from)}
                 </th>
                 {[first, last].map((time, index) => (
