@@ -16,7 +16,10 @@ function ownFiles(): string[] {
 
 async function keepCopy() {
   await Promise.all([import("@/components/metro/metro-map-inner"), import("@/lib/places")]) // these come last
-  await document.fonts.load(`1em ${getComputedStyle(document.body).fontFamily}`, "\u20b9") // the fares' sign is in a file of its own
+  // The fares' sign is in a file of its own. One of the names stands for Arial, which phones don't have:
+  // each font is asked for by itself, so that a missing one doesn't stop the copy.
+  const fonts = getComputedStyle(document.body).fontFamily.split(",")
+  await Promise.allSettled(fonts.map((font) => document.fonts.load(`1em ${font}`, "\u20b9")))
   await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
   const { active } = await navigator.serviceWorker.ready
   active?.postMessage({ keep: ownFiles() })

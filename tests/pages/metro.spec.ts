@@ -646,6 +646,11 @@ test("the search and the lines are in the page itself, before any script", async
 
 test("after one visit the page also opens without internet, with its times, its map and any trip", async ({ browser }) => {
   const context = await browser.newContext({ serviceWorkers: "allow" })
+  // as on a phone, which has no Arial
+  await context.route("**/*.css", async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replaceAll("local(Arial)", "local(NotHere)") })
+  })
   const page = await context.newPage()
   await prepare(page)
   await page.goto("/")
