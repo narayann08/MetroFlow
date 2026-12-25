@@ -7,6 +7,7 @@ import { ArrowUpDown } from "lucide-react"
 import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
 import { Segmented } from "@/components/ui/segmented"
 import { useText } from "@/hooks/use-text"
+import { addDays } from "@/lib/dates"
 import { addMinutes, clock } from "@/lib/format"
 import type { When } from "@/lib/metro-link"
 import type { Station } from "@/lib/metro/metroData"
@@ -53,6 +54,16 @@ const TIMES = Array.from({ length: 76 }, (_, index) => addMinutes("05:00", index
 /** The first of them that is at this time or after it. */
 const quarterFrom = (time: string) => TIMES.find((quarter) => quarter >= time) ?? TIMES[TIMES.length - 1]
 
+type Moment = Pick<When, "date" | "time">
+
+/** By when to be there, before anything is chosen: most trips are done within an hour. At night the next morning is meant. */
+function usualArrival(today: string, now: string): Moment {
+  if (now >= "22:00") return { date: addDays(today, 1), time: "09:00" }
+  return { date: today, time: now < "06:00" ? "09:00" : quarterFrom(addMinutes(now, 60)) }
+}
+
+const isBefore = (one: Moment, other: Moment) => `${one.date} ${one.time}` < `${other.date} ${other.time}`
+
 interface WhenFieldsProps {
   when: When | null
   today: string
@@ -65,8 +76,9 @@ export function WhenFields({ when, today, now, onChange }: WhenFieldsProps) {
 
   function choose(kind: (typeof KINDS)[number]) {
     if (kind === "now") return onChange(null)
-    // by when to be there: most trips are done within an hour
-    onChange({ date: today, time: quarterFrom(kind === "arrive" ? addMinutes(now, 60) : now), ...when, kind })
+    const usual = kind === "arrive" ? usualArrival(today, now) : { date: today, time: quarterFrom(now) }
+    // a time that was chosen before stays, unless it is too soon for this
+    onChange({ ...(when && !isBefore(when, usual) ? when : usual), kind })
   }
 
   return (

@@ -15,7 +15,7 @@ const keyOf = (name: SavedName) => `metroflow-${name}`
 
 function read(name: SavedName): string | null {
   try {
-    return localStorage.getItem(keyOf(name)) ?? unsaved.get(name) ?? null
+    return unsaved.get(name) ?? localStorage.getItem(keyOf(name))
   } catch {
     return unsaved.get(name) ?? null
   }

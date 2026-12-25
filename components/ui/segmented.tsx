@@ -25,7 +25,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
   const row = useRef<HTMLDivElement>(null)
 
   function onKeyDown(event: React.KeyboardEvent) {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
+    const step = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 0
     if (!step) return
     event.preventDefault()
     const next = (options.findIndex((option) => option.value === value) + step + options.length) % options.length

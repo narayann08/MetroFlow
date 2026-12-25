@@ -23,10 +23,13 @@ import type { Text } from "@/lib/words"
 
 const PLACES_SHOWN = 6
 
+/** Not every Red Line train goes on to Gandhinagar, so there each one says where it ends. */
+const hasEnds = (towards: string) => towards.includes(" or ")
+
 /** The next train in words: the part to read first, and what stands beside it. */
-function nextTrain({ next, isNextDay, isFirst, last, isAbout }: BoardRow, now: string, text: Text): { main: string; beside: string } {
+function nextTrain({ next, towards, ends, isNextDay, isFirst, last, isAbout }: BoardRow, now: string, text: Text): { main: string; beside: string } {
   const time = text.said(next[0], isAbout)
-  if (isNextDay) return { main: text.firstTrainTomorrow(time), beside: "" }
+  if (isNextDay) return { main: text.firstTrainTomorrow(time, hasEnds(towards) ? text.ends(ends[0]) : null), beside: "" }
   const isLast = next.length === 1 && next[0] === last
   const named = isFirst ? text.firstTrain(time) : isLast ? text.lastTrain(time) : time
   const wait = countdown(next[0], now, isAbout, text)
@@ -37,16 +40,14 @@ function nextTrain({ next, isNextDay, isFirst, last, isAbout }: BoardRow, now: s
 function LaterTrains({ row }: { row: BoardRow }) {
   const text = useText()
   const later = row.next.slice(1)
-  // Not every Red Line train goes on to Gandhinagar, so there each one says where it ends.
-  const hasEnds = row.towards.includes(" or ")
   if (row.isNextDay || later.length === 0) return null
-  if (hasEnds && new Set(row.ends).size > 1) {
+  if (hasEnds(row.towards) && new Set(row.ends).size > 1) {
     return later.map((time, index) => <p key={time}>{text.thenTo(text.said(time, row.isAbout), text.ends(row.ends[index + 1]), time === row.last)}</p>)
   }
   return (
     <>
       <p>{text.then(text.saidAll(later, row.isAbout), later.at(-1) === row.last)}</p>
-      {hasEnds && <p className="text-sm text-soft">{text.allEndAt(text.ends(row.ends[0]))}</p>}
+      {hasEnds(row.towards) && <p className="text-sm text-soft">{text.allEndAt(text.ends(row.ends[0]))}</p>}
     </>
   )
 }
@@ -65,18 +66,19 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
   const [showsAll, setShowsAll] = useState(false)
   const { main, beside } = nextTrain(row, now, text)
   const direction = text.ride(text.lines[row.line], text.ends(row.towards))
-  const hasEnds = row.towards.includes(" or ")
+  const isMixed = hasEnds(row.towards) && new Set(row.ends).size > 1
   const crowd = row.isNextDay ? null : usualCrowd(row.trainId, stationId, date, row.next[0])
-  const last = row.last && !row.next.includes(row.last) ? text.lastTrain(text.said(row.last, row.isAbout), hasEnds && row.lastEnd ? text.ends(row.lastEnd) : null) : null
+  const day = row.isNextDay ? addDays(date, 1) : date
+  const last = row.last && !row.next.includes(row.last) ? text.lastTrain(text.said(row.last, row.isAbout), hasEnds(row.towards) && row.lastEnd ? text.ends(row.lastEnd) : null) : null
   return (
     <li>
       <div className={cn("py-4", onShowTrain && "relative -mx-4 px-4 transition-colors hover:bg-muted/60 sm:-mx-6 sm:px-6")}>
         <h4 className="text-base font-medium">{text.capital(text.towards(text.ends(row.towards)))}</h4>
         <p className="readout mt-1 flex flex-wrap items-baseline justify-between gap-x-3" data-first>
           <span className={row.isNextDay ? "sign text-xl" : "sign text-2xl"}>{main}</span>
-          {(beside || (hasEnds && !row.isNextDay && new Set(row.ends).size > 1)) && (
+          {(beside || isMixed) && (
             <span className="text-lg font-medium">
-              {beside} {hasEnds && new Set(row.ends).size > 1 && text.to(text.ends(row.ends[0]))}
+              {beside} {isMixed && text.to(text.ends(row.ends[0]))}
             </span>
           )}
         </p>
@@ -118,7 +120,7 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
           )}
         </div>
       </div>
-      {showsAll && <DayTrains line={row.line} stationId={stationId} nextStop={row.nextStop} day={row.isNextDay ? addDays(date, 1) : date} now={row.isNextDay ? null : now} />}
+      {showsAll && <DayTrains key={day} line={row.line} stationId={stationId} nextStop={row.nextStop} day={day} now={row.isNextDay ? null : now} />}
     </li>
   )
 }

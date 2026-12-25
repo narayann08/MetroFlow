@@ -12,6 +12,7 @@ import { TripTrains } from "@/components/metro/trip-trains"
 import { isGoingHome, useCommute, type Commute } from "@/hooks/use-commute"
 import { useText } from "@/hooks/use-text"
 import { addDays } from "@/lib/dates"
+import { goOnFromHeading } from "@/lib/focus"
 import type { When } from "@/lib/metro-link"
 import { metroTrip } from "@/lib/metro-trip"
 import { stations, type Station } from "@/lib/metro/metroData"
@@ -60,7 +61,9 @@ function CommuteForm({ commute, onSave }: { commute: Commute | null; onSave: (co
       className="mt-5 space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
-        if (home && work && !isTwice) onSave({ home: stations[home], work: stations[work] })
+        if (!home || !work || isTwice) return
+        onSave({ home: stations[home], work: stations[work] })
+        goOnFromHeading(event.currentTarget)
       }}
     >
       <StationPicker label={text.home} placeholder={text.searchPlaceholder} value={home ? stations[home] : null} onChange={setHome} />
@@ -94,10 +97,24 @@ export function CommutePanel({ date, time, onTrip }: { date: string; time: strin
             ))}
           </div>
           <div className="mt-6 flex flex-wrap gap-2 border-t border-border pt-5">
-            <button type="button" className="btn btn-secondary pointer-coarse:h-11" onClick={() => setIsChanging(true)}>
+            <button
+              type="button"
+              className="btn btn-secondary pointer-coarse:h-11"
+              onClick={(event) => {
+                setIsChanging(true)
+                goOnFromHeading(event.currentTarget)
+              }}
+            >
               {text.change}
             </button>
-            <button type="button" className="btn btn-secondary pointer-coarse:h-11" onClick={() => saveCommute(null)}>
+            <button
+              type="button"
+              className="btn btn-secondary pointer-coarse:h-11"
+              onClick={(event) => {
+                saveCommute(null)
+                goOnFromHeading(event.currentTarget)
+              }}
+            >
               {text.remove}
             </button>
           </div>

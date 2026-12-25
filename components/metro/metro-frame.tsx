@@ -7,6 +7,7 @@
 
 import type { ReactNode } from "react"
 import { SiteHeader } from "@/components/layout/site-header"
+import { useText } from "@/hooks/use-text"
 import { cn } from "@/lib/utils"
 
 interface MetroFrameProps {
@@ -18,9 +19,10 @@ interface MetroFrameProps {
 }
 
 export function MetroFrame({ menu, map, hasMap, children }: MetroFrameProps) {
+  const text = useText()
   return (
-    <div className="flex flex-col beside:grid beside:h-dvh beside:grid-cols-[minmax(300px,1fr)_1fr] beside:grid-rows-[var(--header)_minmax(0,1fr)] lg:grid-cols-[448px_minmax(0,1fr)]!">
-      <SiteHeader>{menu}</SiteHeader>
+    <div className="flex flex-col print:block! print:h-auto! beside:grid beside:h-dvh beside:grid-cols-[minmax(300px,1fr)_1fr] beside:grid-rows-[var(--header)_minmax(0,1fr)] lg:grid-cols-[448px_minmax(0,1fr)]!">
+      <SiteHeader words={text}>{menu}</SiteHeader>
       <main className="contents">
         {/* first in the page, so the keyboard reaches the search before 54 stations on the map */}
         <div

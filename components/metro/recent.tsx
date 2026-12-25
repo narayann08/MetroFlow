@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react"
 import { StationDot } from "@/components/metro/station-picker"
 import type { RecentTrip } from "@/hooks/use-recent"
 import { useText } from "@/hooks/use-text"
+import { goOnFromHeading } from "@/lib/focus"
 import type { Station } from "@/lib/metro/metroData"
 
 export function RecentStations({ recent, onStation }: { recent: Station[]; onStation: (stationId: string) => void }) {
@@ -41,7 +42,15 @@ export function RecentTrips({ trips, onTrip, onClear }: RecentTripsProps) {
     <section>
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-lg font-semibold">{text.recentTrips}</h2>
-        <button type="button" className="link text-base pointer-coarse:py-3" aria-label={`${text.recentTrips}: ${text.remove}`} onClick={onClear}>
+        <button
+          type="button"
+          className="link text-base pointer-coarse:py-3"
+          aria-label={`${text.recentTrips}: ${text.remove}`}
+          onClick={(event) => {
+            onClear()
+            goOnFromHeading(event.currentTarget)
+          }}
+        >
           {text.remove}
         </button>
       </div>

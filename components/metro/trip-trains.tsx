@@ -66,7 +66,7 @@ export function TripTrains({ trip, chosen, onChoose }: TripTrainsProps) {
           >
             <Time time={time} isAbout={trip.startsOnBlue} />
             <span className="mb-1.5 min-w-0 text-center">
-              <span className="block truncate text-xs text-soft">
+              <span className="-mt-1 block truncate pt-1 text-xs text-soft">
                 {trip.usesBlue && `${text.about} `}
                 {text.minutes(withTrain(trip, index).minutes)}
               </span>

@@ -53,7 +53,7 @@ export function DayTrains({ line, stationId, nextStop, day, now }: DayTrainsProp
   const [most, ...further] = ends
   return (
     <div className="animate-fade relative space-y-3 pb-5">
-      <div ref={start} className="pointer-events-none absolute inset-x-0 top-0 h-[240px] scroll-mb-[var(--menu)] beside:scroll-mb-4" aria-hidden />
+      <div ref={start} className="pointer-events-none absolute inset-x-0 top-0 h-[240px] scroll-mb-4" aria-hidden />
       {line === "blue" && <Segmented options={DAY_KINDS.map((value) => ({ value, label: text.dayKinds[value] }))} value={kind} onChange={setKind} label={text.day} />}
       <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm empty:hidden">
         {line !== "blue" && <p className="text-soft">{text.everyDay}</p>}

@@ -8,6 +8,7 @@
  */
 
 import { LocateFixed } from "lucide-react"
+import { useEffect, useRef } from "react"
 import { type Position, useMyPosition } from "@/hooks/use-my-position"
 import { useText } from "@/hooks/use-text"
 import { nearestOfAll } from "@/lib/metro-nearest"
@@ -31,6 +32,12 @@ export function NearestStation({ label, isMain = false, hasButton = true, onFoun
     return nearest
   })
 
+  // on a small phone it would stand behind the menu
+  const said = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (answer?.kind === "problem") said.current?.scrollIntoView({ block: "nearest" })
+  }, [answer])
+
   return (
     <>
       {hasButton && (
@@ -44,7 +51,7 @@ export function NearestStation({ label, isMain = false, hasButton = true, onFoun
           {label ?? text.nearest}
         </button>
       )}
-      <p role="status" className="col-span-2 text-sm text-soft empty:hidden">
+      <p ref={said} role="status" className="col-span-2 scroll-mb-[calc(var(--menu)+16px)] text-sm text-soft empty:hidden">
         {answer?.kind === "problem" && `${text.noPosition[answer.problem]} ${text.searchInstead}`}
         {answer?.kind === "found" && `${text.nearestIs(text.name(answer.found.station), text.distance(answer.found.metres))}${answer.isRough ? ` ${text.roughPosition}` : ""}`}
       </p>

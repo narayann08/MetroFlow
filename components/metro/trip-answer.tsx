@@ -15,44 +15,49 @@ import { ShareLink } from "@/components/ui/share-link"
 import { useSaved } from "@/hooks/use-saved"
 import { useText } from "@/hooks/use-text"
 import { addDays, longDate } from "@/lib/dates"
-import { addMinutes, rupees } from "@/lib/format"
+import { goOnFromHeading } from "@/lib/focus"
+import { addMinutes, rupees, withCard } from "@/lib/format"
 import { publicHoliday } from "@/lib/holidays"
 import { usualCrowd, type Crowd } from "@/lib/metro-crowd"
 import { metroPath, type When } from "@/lib/metro-link"
-import type { MetroTrip } from "@/lib/metro-trip"
+import { trainBefore, type MetroTrip } from "@/lib/metro-trip"
 import type { Station } from "@/lib/metro/metroData"
 import type { Text } from "@/lib/words"
-
-/** GMRC takes 10% off with a National Common Mobility Card. */
-const CARD_SHARE = 0.9
 
 /** One train is left. `now` is null for a trip on another day. */
 const isLastTrain = (trip: MetroTrip, now: string | null) =>
   now !== null && !trip.isNextDay && !trip.isFirst && trip.next.length === 1 && trip.legs[0].departs === trip.last
 
-/** The line people look for first: "Next train in 9 min". */
-export function headline(trip: MetroTrip, now: string | null, text: Text): string {
+/** The line people look for first: "Next train in 9 min". For a time that was asked for (`isAsked`) it is not the next one. */
+export function headline(trip: MetroTrip, now: string | null, text: Text, isAsked = false): string {
   const { departs } = trip.legs[0]
   const said = text.said(departs, trip.startsOnBlue)
   if (trip.isNextDay && now) return text.firstTrainTomorrow(said)
   const wait = now && countdown(departs, now, trip.startsOnBlue, text)
-  if (!now || trip.best > 0) return `${text.leaves} ${wait || said}`
+  if (!now || trip.best > 0) return text.leaves(wait || said)
   if (trip.isFirst) return text.firstTrain(said)
   if (isLastTrain(trip, now)) return wait ? text.lastTrainIn(wait) : text.lastTrain(said)
-  return text.nextTrain(wait || said)
+  return isAsked ? text.leaves(wait || said) : text.nextTrain(wait || said)
 }
 
 /**
- * Planned times leave 3 minutes to change from the Blue Line, whose own times are estimates. Only
+ * Planned times leave 3 minutes to change from the Blue Line, whose own times are estimates: the
+ * train before it leaves more. Only
  * 8 trains a day go on to PDEU and GIFT City, so the next one can be hours later. After the last
  * train to the rest of Gandhinagar there is none at all.
  */
-function LeaveEarlier({ trip, to }: { trip: MetroTrip; to: Station }) {
+function LeaveEarlier({ trip, from, to, date, now }: { trip: MetroTrip; from: Station; to: Station; date: string; now: string }) {
   const text = useText()
   if (!trip.startsOnBlue) return null
-  if (to.lines.every((line) => line === "purple")) return <Caution>{text.fewTrains(text.name(to))}</Caution>
+  const isToGiftCity = to.lines.every((line) => line === "purple")
   const isPastRedLine = to.lines.every((line) => line === "green" || line === "purple")
-  return isPastRedLine && trip.legs[0].departs === trip.last ? <Caution>{text.lastToday(text.name(to))}</Caution> : null
+  if (!isToGiftCity && !(isPastRedLine && trip.legs[0].departs === trip.last)) return null
+  const earlier = trainBefore(trip, from.id, date, now)
+  return (
+    <Caution>
+      {isToGiftCity ? text.fewTrains(text.name(to)) : text.lastToday(text.name(to))} {text.moreTime(earlier && text.said(earlier, true))}
+    </Caution>
+  )
 }
 
 function Fact({ what, children }: { what: string; children: ReactNode }) {
@@ -72,12 +77,12 @@ function Facts({ trip, crowd }: { trip: MetroTrip; crowd: Crowd | null }) {
   const changes = trip.legs.slice(0, -1).map((leg) => text.name(leg.stops.at(-1)!))
   return (
     <div>
-      <dl className="readout grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-6">
+      <dl className="readout flex flex-wrap gap-x-6 gap-y-1">
         <Fact what={text.duration}>
           {trip.usesBlue && `${text.about} `}
           {text.minutes(trip.minutes)}
         </Fact>
-        <Fact what={text.fare}>{rupees(trip.fare * (hasCard ? CARD_SHARE : 1))}</Fact>
+        <Fact what={text.fare}>{rupees(hasCard ? withCard(trip.fare) : trip.fare)}</Fact>
         <Fact what={text.changes}>{changes.join(", ") || text.noChange}</Fact>
       </dl>
       {crowd && (
@@ -117,6 +122,8 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
   const isToday = date === today
   const holiday = isToday ? null : publicHoliday(date) // today's stands above every view
   const isRunning = isToday && running.has(trainId)
+  /** From an old link, or an hour of today that is over. */
+  const hasGone = date < today || (isToday && departs < time)
   const crowd = usualCrowd(trainId, from.id, date, departs)
   const latest = trip.next.at(-1)!
   const arrives = trip.legs.at(-1)!.times.at(-1)!
@@ -127,7 +134,7 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
       <div>
         <div className={`${BOARD} py-4`} style={boardStyle(lineId)} data-first>
           <h2 tabIndex={-1} className="sign readout text-2xl outline-none">
-            {headline(trip, nowThere, text)}
+            {hasGone ? text.left(text.said(departs, trip.startsOnBlue)) : headline(trip, nowThere, text, when !== null)}
           </h2>
           <p className="mt-1 text-lg font-medium">{text.ride(text.lines[lineId], text.ends(towards))}</p>
           {(trip.every || !isToday) && (
@@ -149,20 +156,27 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
           </div>
         )}
       </div>
-      {holiday && <HolidayNote holiday={holiday} isToday={false} />}
+      {holiday && <HolidayNote holiday={holiday} day={date === addDays(today, 1) ? "tomorrow" : "other"} />}
       <div>
         <TripTrains trip={trip} chosen={trip.best} onChoose={onChoose} />
         <div className="readout mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm text-soft">
           <span>{trip.last && !isLastTrain(trip, nowThere) && text.lastTrain(text.said(trip.last, trip.startsOnBlue))}</span>
           {trip.last !== latest && (
-            <button type="button" className="link text-base pointer-coarse:py-3" onClick={() => onWhen({ kind: "leave", date, time: addMinutes(latest, 1) })}>
+            <button
+              type="button"
+              className="link text-base pointer-coarse:py-3"
+              onClick={(event) => {
+                onWhen({ kind: "leave", date, time: addMinutes(latest, 1) })
+                goOnFromHeading(event.currentTarget) // after the last ones it is gone
+              }}
+            >
               {text.laterTrains}
             </button>
           )}
         </div>
       </div>
       <Facts trip={trip} crowd={crowd} />
-      <LeaveEarlier trip={trip} to={to} />
+      {!hasGone && <LeaveEarlier trip={trip} from={from} to={to} date={date} now={isToday ? time : "00:00"} />}
       {[from.id, to.id].includes("gift_city") && <GiftCityBus />}
       <div className="border-t border-border pt-5">
         <MetroSteps trip={trip} from={from} to={to} />

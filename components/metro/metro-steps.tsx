@@ -76,7 +76,7 @@ export function MetroSteps({ trip, from, to }: { trip: MetroTrip; from: Station;
       {
         time: leg.times.at(-1),
         isAbout,
-        what: next ? <At what={text.changeAtStep} station={leg.stops.at(-1)!} wait={text.nextTrain(text.inMinutes(minutesUntil(next.departs, leg.times.at(-1)!), isAbout))} /> : <At what={text.getOffAt} station={to} />,
+        what: next ? <At what={text.changeAtStep} station={leg.stops.at(-1)!} wait={text.nextTrain(text.inMinutes(minutesUntil(next.departs, leg.times.at(-1)!), isAbout || next.lineId === "blue"))} /> : <At what={text.getOffAt} station={to} />,
         above: colors.at(-1)!,
         below: next ? trackColors(next).slice(0, 1) : null,
       },
