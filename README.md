@@ -10,12 +10,12 @@ The official timetable is a PDF. Here you choose a station and its next trains c
 
 ## What you can do with it
 
-- See the next trains at all 54 stations, and the last one of the day
-- Plan a trip for now, for later, or to arrive by a certain time
+- See the next trains at all 54 stations, and open the whole day's timetable, also for Saturdays and Sundays
+- Plan a trip for now, for later, or to arrive by a certain time. It can start at the station nearest to you, and says how long you wait where you change
 - Press a train on the map to follow it and see its time at every stop
 - Search by station or by one of about 4,250 places, in English, Gujarati or Hindi. Typing mistakes are fine
 - Find out where a friend can join your train, and when they have to leave
-- Save the trip you make every day, so its next train is on the first page
+- Save the trip you make every day, so its next train is on the first page. Your last stations and trips are one tap away too
 - Look up fares, first and last trains, parking and the stations nearest to the airport
 - Use it without internet after the first visit
 
@@ -52,14 +52,14 @@ Then open http://localhost:3002.
 | `npm run test:pages` | Builds the site and clicks through it in Chrome |
 | `npm run types`, `npm run lint` | Code checks |
 
-It is built with Next.js, React, TypeScript, Tailwind CSS and Leaflet. There is no server and no database: the timetable is part of the site and everything is worked out in the browser. Your language, your saved trip and your last searches stay on your device.
+It is built with Next.js, React, TypeScript, Tailwind CSS and Leaflet. There is no server and no database: the timetable is part of the site and everything is worked out in the browser. Your language, your saved trip, your last searches and your last trips stay on your device.
 
 ## Where things are
 
 | Folder | |
 |---|---|
 | `lib/metro/` | Timetable, stations, fares and route planner |
-| `lib/metro-*.ts` | What the page needs from that: a station's next trains, a trip, where every train is |
+| `lib/metro-*.ts` | What the page needs from that: a station's next trains and its timetable, a trip, where every train is |
 | `lib/words/` | All texts, one file per language |
 | `lib/places.ts` | The places in the search. `scripts/make-places.mjs` makes the list |
 | `components/metro/` | The map and the panels for stations, trips, trains and the daily trip |
