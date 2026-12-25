@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
 import { ApproachStrip } from "@/components/metro/approach-strip"
 import { MetroSteps } from "@/components/metro/metro-steps"
-import { Caution, countdown, CrowdNote, GiftCityBus, HolidayNote } from "@/components/metro/notes"
+import { Caution, countdown, CrowdNote, DayNote, GiftCityBus } from "@/components/metro/notes"
 import { BOARD, boardStyle } from "@/components/metro/station-sign"
 import { TravelTogether } from "@/components/metro/travel-together"
 import { TripTrains } from "@/components/metro/trip-trains"
@@ -17,7 +17,6 @@ import { useText } from "@/hooks/use-text"
 import { addDays, longDate } from "@/lib/dates"
 import { goOnFromHeading } from "@/lib/focus"
 import { addMinutes, rupees, withCard } from "@/lib/format"
-import { publicHoliday } from "@/lib/holidays"
 import { usualCrowd, type Crowd } from "@/lib/metro-crowd"
 import { metroPath, type When } from "@/lib/metro-link"
 import { arrivesAbout, leavesAbout, trainBefore, type MetroTrip } from "@/lib/metro-trip"
@@ -120,7 +119,6 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
   const [{ trainId, lineId, towards, departs }] = trip.legs
   const date = addDays(when?.date ?? today, trip.isNextDay ? 1 : 0)
   const isToday = date === today
-  const holiday = isToday ? null : publicHoliday(date) // today's stands above every view
   const isRunning = isToday && running.has(trainId)
   /** From an old link, or an hour of today that is over. */
   const hasGone = date < today || (isToday && departs < time)
@@ -157,7 +155,8 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
           </div>
         )}
       </div>
-      {holiday && <HolidayNote holiday={holiday} day={date === addDays(today, 1) ? "tomorrow" : "other"} />}
+      {/* today's stands above every view */}
+      {!isToday && <DayNote date={date} day={date === addDays(today, 1) ? "tomorrow" : "other"} />}
       <div>
         <TripTrains trip={trip} chosen={trip.best} onChoose={onChoose} />
         <div className="readout mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm text-soft">

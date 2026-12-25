@@ -318,6 +318,31 @@ test("on a public holiday the page says that trains may run differently", async 
   await expect(page.getByText("આજે નાતાલની જાહેર રજા છે")).toBeVisible()
 })
 
+test("on a day of a match the page says how trains run, until the last one has gone", async ({ page }) => {
+  await prepare(page)
+  const note = page.getByText(`19 December: Match at Motera, so trains run until 12:30${NBSP}am.`)
+  const at = async (time: string, path = "/?station=paldi") => {
+    await page.clock.setFixedTime(new Date(`${time}:00+05:30`))
+    await page.goto(path)
+    await expect(page.getByRole("main").getByRole("region").first()).toBeVisible()
+  }
+  await at("2026-12-18T14:00")
+  await expect(note).toHaveCount(0)
+  await at("2026-12-18T22:30") // late on the evening before
+  await expect(note).toHaveCount(1)
+  await at("2026-12-18T14:00", "/?from=thaltej&to=paldi&leave=2026-12-19T19:00") // a trip on that day
+  await expect(note).toHaveCount(1)
+  await at("2026-12-19T19:00")
+  await expect(note).toHaveCount(1)
+  await page.getByRole("button", { name: "ગુજરાતી" }).click()
+  await expect(page.getByText("19 ડિસેમ્બર: મોટેરામાં મેચ છે")).toBeVisible()
+  await page.getByRole("button", { name: "English" }).click()
+  await at("2026-12-20T00:20") // its last trains still run
+  await expect(note).toHaveCount(1)
+  await at("2026-12-20T09:00")
+  await expect(note).toHaveCount(0)
+})
+
 test("the station search opens on a click or a key, and Enter alone changes nothing", async ({ page }) => {
   await prepare(page)
   await page.goto("/?station=paldi")

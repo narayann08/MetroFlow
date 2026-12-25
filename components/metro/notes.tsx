@@ -6,9 +6,11 @@
 import { TriangleAlert } from "lucide-react"
 import type { ReactNode } from "react"
 import { useText } from "@/hooks/use-text"
+import { longDate } from "@/lib/dates"
 import { clock, minutesUntil } from "@/lib/format"
-import type { HolidayName } from "@/lib/holidays"
+import { publicHoliday } from "@/lib/holidays"
 import type { Crowd } from "@/lib/metro-crowd"
+import { specialDay } from "@/lib/special-days"
 import { cn } from "@/lib/utils"
 import type { Text } from "@/lib/words"
 
@@ -51,10 +53,13 @@ export function Caution({ children }: { children: ReactNode }) {
   )
 }
 
-/** GMRC doesn't say in advance how trains run on a public holiday. */
-export function HolidayNote({ holiday, day }: { holiday: HolidayName; day: "today" | "tomorrow" | "other" }) {
+/** What GMRC changes on a day, or else that it is a public holiday: how trains run then, GMRC doesn't always say. */
+export function DayNote({ date, day }: { date: string; day: "today" | "tomorrow" | "other" }) {
   const text = useText()
-  return <Caution>{text.holiday(holiday[text.language], day)}</Caution>
+  const special = specialDay(date, text.language)
+  const holiday = publicHoliday(date)
+  if (special) return <Caution>{`${longDate(date, text.language)}: ${special}`}</Caution>
+  return holiday && <Caution>{text.holiday(holiday[text.language], day)}</Caution>
 }
 
 /** From GMRC's chart of December 2026 (lib/metro-frequency.ts). */

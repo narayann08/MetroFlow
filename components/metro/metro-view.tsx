@@ -13,7 +13,7 @@ import { LinesList } from "@/components/metro/lines-list"
 import { MetroFrame } from "@/components/metro/metro-frame"
 import { MetroMap } from "@/components/metro/metro-map"
 import { NearestStation } from "@/components/metro/nearest-station"
-import { HolidayNote } from "@/components/metro/notes"
+import { DayNote } from "@/components/metro/notes"
 import { FindMyTrain } from "@/components/metro/on-train"
 import { RecentStations, RecentTrips } from "@/components/metro/recent"
 import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
@@ -31,12 +31,12 @@ import { useText } from "@/hooks/use-text"
 import { useTodayIst } from "@/hooks/use-today-ist"
 import { addDays } from "@/lib/dates"
 import { minutesUntil } from "@/lib/format"
-import { publicHoliday } from "@/lib/holidays"
 import { readMetroLink, type MetroLink, type Topic, type View, type When } from "@/lib/metro-link"
 import type { Late } from "@/lib/metro-measure"
 import type { MetroTrip } from "@/lib/metro-trip"
 import { stations } from "@/lib/metro/metroData"
 import { SITE_NAME, SITE_TITLE } from "@/lib/site"
+import { specialDay } from "@/lib/special-days"
 
 type MetroTimes = typeof import("@/components/metro/metro-times")
 
@@ -69,6 +69,8 @@ const NO_TRAINS = new Set<string>()
 const LATE_HOLDS = 60
 /** From here on, whoever looks at a station or the daily trip wants to know about tomorrow too. Earlier, only when its next train is one of tomorrow. */
 const EVENING = "22:00"
+/** After a match the last trains run past midnight, so until here the note about the day before stays. */
+const NIGHT_ENDS = "03:00"
 
 export function MetroView() {
   const text = useText()
@@ -77,7 +79,6 @@ export function MetroView() {
   const isOffline = useIsOffline()
   const today = useTodayIst()
   const now = useNowIst()
-  const holiday = today && publicHoliday(today)
   const { link, open, adjust, switchView } = useMetroLink()
   const { view, when, train, topic } = link
   const [station, from, to] = [stationOf(link.station), stationOf(link.from), stationOf(link.to)]
@@ -142,7 +143,7 @@ export function MetroView() {
     return board.filter((row) => !row.isNextDay).map((row) => ({ trainId: row.trainId, time: row.next[0] }))
   }, [board, trip, when, today, now])
   const isAboutTomorrow = (now !== null && now >= EVENING) || board.some((row) => row.isNextDay) || (view === "commute" && trip?.isNextDay)
-  const holidayTomorrow = today && isAboutTomorrow ? publicHoliday(addDays(today, 1)) : null
+  const lastNight = today && now && now < NIGHT_ENDS ? addDays(today, -1) : null
   const running = useMemo(
     () => (times && today && now ? new Set(times.trainsAt(new Date(`${today}T${now}:00+05:30`)).map(({ id }) => id)) : NO_TRAINS),
     [times, today, now],
@@ -371,9 +372,10 @@ export function MetroView() {
               {text.offline}
             </p>
           )}
-          {holiday && view !== "guide" && <HolidayNote holiday={holiday} day="today" />}
+          {lastNight && view !== "guide" && specialDay(lastNight, text.language) && <DayNote date={lastNight} day="other" />}
+          {today && view !== "guide" && <DayNote date={today} day="today" />}
           {/* a trip of tomorrow says it itself */}
-          {holidayTomorrow && (view === "trains" || view === "commute") && <HolidayNote holiday={holidayTomorrow} day="tomorrow" />}
+          {today && isAboutTomorrow && (view === "trains" || view === "commute") && <DayNote date={addDays(today, 1)} day="tomorrow" />}
           {view === "trip" && !hasTrip && <p className="text-base">{tripHint}</p>}
           {view === "trip" && (
             <NearestStation
