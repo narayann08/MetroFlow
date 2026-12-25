@@ -33,14 +33,14 @@ export class PanelErrorBoundary extends Component<Props, State> {
     return (
       <div role="alert" className="flex h-full min-h-48 flex-col items-start justify-center gap-3 bg-muted p-6">
         <div className="flex items-center gap-2 font-semibold text-foreground">
-          <CircleAlert className="size-4 text-warning" strokeWidth={1.75} aria-hidden />
+          <CircleAlert className="text-warning" aria-hidden />
           <span>{this.props.title ?? "This view could not load"}</span>
         </div>
         <p className="max-w-sm text-sm leading-6 text-soft">
           Something unexpected happened in your browser. The rest of the page still works, or you can try loading this view again.
         </p>
         <button type="button" className="btn btn-secondary" onClick={() => this.setState({ hasError: false })}>
-          <RotateCw className="size-4" strokeWidth={1.75} aria-hidden />
+          <RotateCw aria-hidden />
           Try again
         </button>
       </div>

@@ -40,7 +40,7 @@ export function TripFields({ from, to, focusOn, onChange }: TripFieldsProps) {
         disabled={!from && !to}
         onClick={() => onChange({ from: to?.id ?? null, to: from?.id ?? null }, null)}
       >
-        <ArrowUpDown className="size-[18px]" strokeWidth={2} aria-hidden />
+        <ArrowUpDown aria-hidden />
       </button>
     </div>
   )
@@ -74,7 +74,7 @@ export function WhenFields({ when, today, now, onChange }: WhenFieldsProps) {
       <Segmented options={KINDS.map((value) => ({ value, label: text.when[value] }))} value={when?.kind ?? "now"} onChange={choose} label={text.whenLabel} />
       {when && (
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-sm leading-5 text-soft">
+          <label className="text-sm text-soft">
             {text.day}
             <input
               type="date"
@@ -84,7 +84,7 @@ export function WhenFields({ when, today, now, onChange }: WhenFieldsProps) {
               onChange={({ target }) => target.value && onChange({ ...when, date: target.value })} // empty while a new one is being typed
             />
           </label>
-          <label className="text-sm leading-5 text-soft">
+          <label className="text-sm text-soft">
             {text.hour}
             <select className="field mt-1 font-semibold" value={when.time} onChange={({ target }) => onChange({ ...when, time: target.value })}>
               {[...new Set([...TIMES, when.time])].sort().map((time) => (

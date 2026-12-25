@@ -43,7 +43,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
           aria-checked={option.value === value}
           tabIndex={option.value === value ? 0 : -1}
           onClick={() => onChange(option.value)}
-          className="h-9 flex-1 rounded-md px-2 pt-[3px] text-[15px] font-semibold whitespace-nowrap text-soft transition-colors hover:text-foreground aria-checked:bg-ink aria-checked:text-white pointer-coarse:h-10"
+          className="h-9 flex-1 rounded-md px-2 pt-[3px] text-base font-semibold whitespace-nowrap text-soft transition-colors hover:text-foreground aria-checked:bg-ink aria-checked:text-white pointer-coarse:h-10"
         >
           {option.label}
         </button>

@@ -110,17 +110,17 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
   return (
     <div className="min-w-0">
       {labelAt !== "inside" && (
-        <label htmlFor={id} className={labelAt === "hidden" ? "sr-only" : "mb-1 block text-sm leading-5 text-soft"}>
+        <label htmlFor={id} className={labelAt === "hidden" ? "sr-only" : "mb-1 block text-sm text-soft"}>
           {label}
         </label>
       )}
       <div className="relative">
         {labelAt === "inside" ? (
-          <label htmlFor={id} className="absolute inset-y-0 left-3.5 flex items-center pt-[3px] text-[15px] text-soft">
+          <label htmlFor={id} className="absolute inset-y-0 left-3 flex items-center pt-[3px] text-base text-soft">
             {label}
           </label>
         ) : (
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" strokeWidth={2} aria-hidden />
+          <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" aria-hidden />
         )}
         <input
           ref={inputRef}
@@ -165,7 +165,7 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
             aria-label={clearLabel}
             className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground pointer-coarse:size-11"
           >
-            <X className="size-[18px]" strokeWidth={2} aria-hidden />
+            <X aria-hidden />
           </button>
         )}
         {isOpen && (
@@ -177,9 +177,9 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
             tabIndex={-1} // a scrolling list is a Tab stop of its own, but this one closes when the field loses focus
             onMouseDown={(event) => event.preventDefault()} // dragging its scrollbar must not close it
             // as wide as the panel (cqw): the field may stand beside a button
-            className="animate-pop absolute top-full left-0 z-20 w-[100cqw] mt-1.5 max-h-[min(380px,50svh)] overflow-y-auto rounded-lg border border-border-strong bg-card p-1 text-left shadow-[var(--shadow-float)]"
+            className="animate-pop absolute top-full left-0 z-20 mt-1 w-[100cqw] max-h-[min(380px,50svh)] overflow-y-auto rounded-lg border border-border-strong bg-card p-1 text-left shadow-[var(--shadow-float)]"
           >
-            {options.length === 0 && <li className="px-3 py-3 text-[15px] text-soft">{nothingFound}</li>}
+            {options.length === 0 && <li className="px-3 py-3 text-base text-soft">{nothingFound}</li>}
             {options.map((option, index) => (
               <li
                 key={option.id}
@@ -192,13 +192,13 @@ export function SearchField({ label, labelAt = "above", placeholder, value, hasF
                   choose(option.id)
                 }}
                 onMouseMove={() => setActive(index)}
-                className={cn("flex min-h-[52px] cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5", index === activeIndex && "bg-muted")}
+                className={cn("flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5", index === activeIndex && "bg-muted")}
               >
-                <span className="grid w-5 shrink-0 place-items-center text-muted-foreground" aria-hidden>
+                <span className="grid w-[18px] shrink-0 place-items-center text-muted-foreground" aria-hidden>
                   {signOf(option)}
                 </span>
                 <span className="min-w-0 pt-[3px] leading-5">
-                  <span className="block truncate text-[16px] font-semibold">{option.name}</span>
+                  <span className="block truncate text-base leading-5 font-semibold">{option.name}</span>
                   {option.detail && (
                     <span lang={option.detailLang} className="block truncate text-sm text-soft">
                       {option.detail}

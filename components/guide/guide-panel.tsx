@@ -70,8 +70,8 @@ function Content({ topic, today, station, onStation }: Omit<GuidePanelProps, "to
         <dl className="space-y-4">
           {text.tips.map((tip) => (
             <div key={tip.title}>
-              <dt className="text-[17px] leading-6 font-semibold">{tip.title}</dt>
-              <dd className="mt-0.5 max-w-[62ch] text-[16px] leading-6">{tip.text}</dd>
+              <dt className="text-lg font-semibold">{tip.title}</dt>
+              <dd className="max-w-[62ch]">{tip.text}</dd>
             </div>
           ))}
         </dl>
@@ -93,11 +93,11 @@ export function GuidePanel({ topic, onTopic, ...rest }: GuidePanelProps) {
   if (topic) {
     return (
       <section aria-label={text.topics[topic].title} className="animate-fade">
-        <button type="button" className="btn -ml-3 px-3 pointer-coarse:h-11" onClick={() => onTopic(null)}>
-          <ArrowLeft className="size-4" strokeWidth={2.5} aria-hidden />
+        <button type="button" className="btn btn-back pointer-coarse:h-11" onClick={() => onTopic(null)}>
+          <ArrowLeft aria-hidden />
           {text.views.guide}
         </button>
-        <h2 tabIndex={-1} className="sign mt-1 mb-4 text-[28px] outline-none">
+        <h2 tabIndex={-1} className="sign mt-1 mb-4 text-2xl outline-none">
           {text.topics[topic].title}
         </h2>
         <div className="space-y-5">
@@ -108,18 +108,18 @@ export function GuidePanel({ topic, onTopic, ...rest }: GuidePanelProps) {
   }
   return (
     <section aria-label={text.views.guide} className="animate-fade">
-      <h2 tabIndex={-1} className="sign text-[28px] outline-none">
+      <h2 tabIndex={-1} className="sign text-2xl outline-none">
         {text.views.guide}
       </h2>
-      <ul className="mt-3">
+      <ul className="mt-2">
         {TOPICS.map((id) => (
           <li key={id} className="border-b border-border last:border-0">
-            <button type="button" className="group flex w-full items-center justify-between gap-3 py-3 text-left" onClick={() => onTopic(id)}>
-              <span>
-                <span className="block text-[17px] leading-6 font-semibold group-hover:text-accent">{text.topics[id].title}</span>
-                <span className="block text-[15px] leading-5 text-soft">{text.topics[id].text}</span>
+            <button type="button" className="row group" onClick={() => onTopic(id)}>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold group-hover:text-accent">{text.topics[id].title}</span>
+                <span className="block text-sm text-soft">{text.topics[id].text}</span>
               </span>
-              <ChevronRight className="size-5 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
+              <ChevronRight aria-hidden />
             </button>
           </li>
         ))}

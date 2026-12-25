@@ -45,7 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // the script below adds to this element before React compares it
     <html lang="en" className={`${anek.variable} ${anekGujarati.variable}`} suppressHydrationWarning>
-      <body className="min-h-dvh bg-card font-sans text-[15px] text-foreground antialiased">
+      <body className="min-h-dvh bg-card font-sans text-base text-foreground antialiased">
         <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_SCRIPT }} />
         <a
           href="#main-content"

@@ -36,25 +36,25 @@ export function LinesList({ figures, onStation, onTrain }: LinesListProps) {
   const text = useText()
   return (
     <section>
-      <h2 tabIndex={-1} className="sign text-[22px]">
+      <h2 tabIndex={-1} className="sign text-xl">
         {text.metroNow}
       </h2>
-      <ul className="readout mt-3 divide-y divide-border" aria-busy={figures === null}>
+      <ul className="readout mt-2 divide-y divide-border" aria-busy={figures === null}>
         {LINE_IDS.map((line) => {
           const now = figures?.[line]
           const stops = STOPS[line]
           return (
-            <li key={line} className="py-3.5">
-              <div className="flex items-baseline justify-between gap-3 text-[15px] leading-6">
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+            <li key={line} className="py-3">
+              <div className="flex items-baseline justify-between gap-3 text-base">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                   <LineMark line={line} />
                   {now ? now.often : <Skeleton className="h-3.5 w-24" />}
                 </span>
                 {now?.running && <span className="shrink-0 text-soft">{now.running}</span>}
               </div>
-              {now?.whyNone && <p className="mt-1 text-sm leading-5 text-soft">{now.whyNone}</p>}
+              {now?.whyNone && <p className="mt-1 text-sm text-soft">{now.whyNone}</p>}
               <LineStrip stops={stops} trains={now?.trains ?? []} isRing={isChange} onStation={onStation} onTrain={onTrain} />
-              <p className="flex justify-between gap-3 text-sm leading-5 text-soft">
+              <p className="flex justify-between gap-3 text-sm text-soft">
                 <span>{text.name(stops[0])}</span>
                 <span className="sr-only">, </span>
                 <span>{text.name(stops[stops.length - 1])}</span>

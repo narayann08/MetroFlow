@@ -15,7 +15,7 @@ export type OpenStation = (stationId: string, place?: ChosenPlace) => void
 
 export function Paragraphs({ lines }: { lines: string[] }) {
   return (
-    <div className="max-w-[62ch] space-y-3 text-[16px] leading-6">
+    <div className="max-w-[62ch] space-y-3 text-base">
       {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
@@ -49,13 +49,13 @@ export function StationRow({ station, title, detail, onStation }: StationRowProp
   const text = useText()
   return (
     <li className="border-b border-border">
-      <button type="button" className="group flex min-h-[52px] w-full items-center gap-3 py-2 text-left" onClick={() => onStation(station.id)}>
+      <button type="button" className="row group" onClick={() => onStation(station.id)}>
         <LineDots station={station} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[16px] leading-6 font-semibold group-hover:text-accent">{title ?? text.name(station)}</span>
-          {detail && <span className="readout block text-sm leading-5 text-soft">{detail}</span>}
+          <span className="block font-semibold group-hover:text-accent">{title ?? text.name(station)}</span>
+          {detail && <span className="readout block text-sm text-soft">{detail}</span>}
         </span>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
+        <ChevronRight aria-hidden />
       </button>
     </li>
   )
@@ -71,7 +71,7 @@ interface ChipsProps<T extends string> {
 /** For more choices than fit in one row (components/ui/segmented.tsx is for a few). */
 export function Chips<T extends string>({ label, options, value, onChange }: ChipsProps<T>) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((option) => (
         <button
           key={option.value}

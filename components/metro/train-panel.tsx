@@ -52,9 +52,9 @@ function WhereNow({ run, now, isBlue, late }: { run: TrainRun; now: string; isBl
   const [lastName, nextName] = [text.name(last.station), text.name(next.station)]
   return (
     <div className="readout mt-1" data-first>
-      <p className="sign text-[26px] leading-8 text-balance">{isAtStop ? text.at(lastName) : text.between(lastName, nextName)}</p>
-      <p className="mt-1 text-[16px] leading-6">{text.nextStop(nextName, countdown(next.time, now, isBlue, text) ?? text.said(next.time, isBlue))}</p>
-      {late && <p className="text-[16px] leading-6 font-semibold">{text.late(minutesLate(late))}</p>}
+      <p className="sign text-2xl text-balance">{isAtStop ? text.at(lastName) : text.between(lastName, nextName)}</p>
+      <p className="mt-1 text-base">{text.nextStop(nextName, countdown(next.time, now, isBlue, text) ?? text.said(next.time, isBlue))}</p>
+      {late && <p className="text-base font-semibold">{text.late(minutesLate(late))}</p>}
       <div className="mt-4" aria-hidden>
         <div className="relative h-7" style={{ marginRight: PICTURE_WIDTH }}>
           <div className="ride" style={{ transform: `translateX(${way * 100}%)` }}>
@@ -66,7 +66,7 @@ function WhereNow({ run, now, isBlue, late }: { run: TrainRun; now: string; isBl
           <i style={{ left: "calc(var(--side) + 7px)" }} />
           <i style={{ left: "calc(100% - var(--side) - 7px)" }} />
         </div>
-        <div className="mt-1 flex justify-between gap-6 text-[15px] leading-5">
+        <div className="mt-1 flex justify-between gap-6 text-base leading-5">
           <span>{lastName}</span>
           <span className="text-right">{nextName}</span>
         </div>
@@ -91,15 +91,15 @@ function Stops({ run, isOver, onStation }: { run: TrainRun; isOver: boolean; onS
       {passed > 1 && (
         <button
           type="button"
-          className="mb-2 inline-flex items-center gap-1 rounded-sm text-[15px] font-semibold transition-colors hover:text-accent pointer-coarse:min-h-11"
+          className="mb-2 inline-flex items-center gap-1 rounded-sm text-base font-semibold transition-colors hover:text-accent pointer-coarse:min-h-11"
           aria-expanded={showsAll}
           onClick={() => setShowsAll(!showsAll)}
         >
           {text.earlierStops(passed, showsAll)}
-          <ChevronDown className={cn("size-4 text-muted-foreground", showsAll && "rotate-180")} strokeWidth={1.75} aria-hidden />
+          <ChevronDown aria-hidden />
         </button>
       )}
-      <ol className="readout text-[15px] leading-6" aria-label={text.thisTrain}>
+      <ol className="readout text-base" aria-label={text.thisTrain}>
         {stops.slice(hidden).map(({ station, time }, shown) => {
           const index = shown + hidden
           const isPassed = isOver || index < at
@@ -166,21 +166,21 @@ export function TrainPanel({ trainId, late, onLate, isRiding, backLabel, onBack,
   return (
     <section aria-label={text.thisTrain} className="animate-fade">
       <div className={cn(BOARD, "-mt-4 rounded-t-2xl pt-2 pb-5 beside:-mt-5 beside:rounded-none")} style={run ? boardStyle(run.train.line) : NO_LINE}>
-        <button type="button" className="btn -ml-3 px-3 pointer-coarse:h-11" onClick={onBack}>
-          <ArrowLeft className="size-4" strokeWidth={2.5} aria-hidden />
+        <button type="button" className="btn btn-back pointer-coarse:h-11" onClick={onBack}>
+          <ArrowLeft aria-hidden />
           {backLabel}
         </button>
-        <h2 tabIndex={-1} className="mt-1 text-[17px] leading-6 font-medium outline-none">
+        <h2 tabIndex={-1} className="mt-1 text-lg font-medium outline-none">
           {title}
         </h2>
         {run && !isOver ? (
           <WhereNow run={run} now={now} isBlue={isBlue} late={late} />
         ) : (
-          <p data-first className="sign mt-1 text-[26px] leading-8">
+          <p data-first className="sign mt-1 text-2xl">
             {end ? text.reachedEnd(end) : text.notRunning}
           </p>
         )}
-        {every && <p className="readout mt-2 text-[15px] leading-6">{text.capital(text.every(every))}</p>}
+        {every && <p className="readout mt-2 text-base">{text.capital(text.every(every))}</p>}
       </div>
       {run && !isOver && (
         <div className="mt-4">

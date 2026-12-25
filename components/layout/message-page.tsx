@@ -14,7 +14,7 @@ export function MessagePage({ title, text, children }: { title: string; text: st
       <main id="main-content" className="pb-16">
         <div className="on-ink pb-12 [--board:var(--ink)]">
           <div className="px-4 pt-16 pb-8 sm:px-6 lg:pt-24">
-            <h1 className="sign max-w-[18ch] text-[36px] sm:text-[52px]">{title}</h1>
+            <h1 className="sign max-w-[18ch] text-3xl sm:text-[52px]">{title}</h1>
           </div>
           <div className="board-line" aria-hidden>
             <span className="left-0 w-1/2" />
@@ -22,7 +22,7 @@ export function MessagePage({ title, text, children }: { title: string; text: st
           </div>
         </div>
         <div className="px-4 pt-8 sm:px-6">
-          <p className="mb-6 max-w-[60ch] text-[17px] leading-7 text-soft">{text}</p>
+          <p className="mb-6 max-w-[60ch] text-lg leading-7 text-soft">{text}</p>
           {children}
         </div>
       </main>

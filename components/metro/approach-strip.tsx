@@ -24,7 +24,7 @@ export function ApproachStrip({ stationId, trainId, isAbout, children }: Approac
   return (
     <div className="mt-1">
       {approach && <LineStrip stops={approach.stops} trains={[{ id: trainId, place: approach.place, isForward: true }]} isRing={({ id }) => id === stationId} isOneWay />}
-      <p className="flex flex-wrap justify-between gap-x-4 text-sm leading-5 text-soft">
+      <p className="flex flex-wrap justify-between gap-x-4 text-sm text-soft">
         {approach && <span>{approach.away === 0 ? text.atPlatform(isAbout) : text.stopsAway(approach.away, isAbout)}</span>}
         {children}
       </p>

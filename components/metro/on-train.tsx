@@ -29,10 +29,10 @@ export function FindMyTrain({ trainsHere, onTrain }: FindMyTrainProps) {
   return (
     <div className="space-y-3">
       <button type="button" className="btn btn-secondary btn-tall w-full" aria-label={isAsking ? text.findingYou : text.onTrain} onClick={find}>
-        <TrainFront className={isAsking ? "size-[18px] animate-pulse motion-reduce:animate-none" : "size-[18px]"} strokeWidth={2} aria-hidden />
+        <TrainFront className={isAsking ? "animate-pulse motion-reduce:animate-none" : ""} aria-hidden />
         {text.onTrain}
       </button>
-      <p role="status" className="text-[15px] leading-6 text-soft empty:hidden">
+      <p role="status" className="text-base text-soft empty:hidden">
         {answer?.kind === "problem" && (answer.problem === "failed" ? text.weakPosition : text.noPosition[answer.problem])}
         {found && !trainsHere && text.loadingTimes}
         {answer?.kind === "found" && trainsHere && (trains.length > 0 ? text.whichTrain : answer.isRough ? text.weakPosition : text.noTrainHere)}
@@ -41,12 +41,12 @@ export function FindMyTrain({ trainsHere, onTrain }: FindMyTrainProps) {
         <ul className="animate-fade border-t border-border">
           {trains.map((train) => (
             <li key={train.id} className="border-b border-border">
-              <button type="button" className="group flex min-h-[52px] w-full items-center gap-3 py-2 text-left" onClick={() => onTrain(train.id)}>
+              <button type="button" className="row group" onClick={() => onTrain(train.id)}>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] leading-6 font-semibold group-hover:text-accent">{text.ride(text.lines[train.line], text.ends(train.towards))}</span>
-                  <span className="readout block text-sm leading-5 text-soft">{text.late(Math.round(train.seconds / 60))}</span>
+                  <span className="block font-semibold group-hover:text-accent">{text.ride(text.lines[train.line], text.ends(train.towards))}</span>
+                  <span className="readout block text-sm text-soft">{text.late(Math.round(train.seconds / 60))}</span>
                 </span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
+                <ChevronRight aria-hidden />
               </button>
             </li>
           ))}
@@ -79,18 +79,18 @@ export function Ride({ status, late, isBlue, onStart, onStop }: RideProps) {
   }
   return (
     <div className="space-y-3">
-      <p className="text-[15px] leading-[22px] text-soft">
+      <p className="text-base text-soft">
         {late ? (late.isOwn ? text.measuredHere(clock(late.seen)) : text.measuredThere(clock(late.seen))) : text.placedByTimetable}
         {isBlue && ` ${text.approximate}`}
       </p>
-      <p role="status" className={cn("text-[15px] leading-[22px] empty:hidden", status === "asking" || hasLast ? "text-soft" : "text-warning")}>
+      <p role="status" className={cn("text-base empty:hidden", status === "asking" || hasLast ? "text-soft" : "text-warning")}>
         {notes[status]}
       </p>
       <button type="button" className="btn btn-secondary btn-tall w-full" onClick={isOn ? onStop : onStart}>
-        {!isOn && <LocateFixed className="size-[18px]" strokeWidth={2} aria-hidden />}
+        {!isOn && <LocateFixed aria-hidden />}
         {isOn ? text.stopMeasuring : text.onThisTrain}
       </button>
-      {!isOn && <p className="text-sm leading-5 text-soft">{text.onThisTrainHint}</p>}
+      {!isOn && <p className="text-sm text-soft">{text.onThisTrainHint}</p>}
     </div>
   )
 }

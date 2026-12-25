@@ -21,7 +21,7 @@ export function LanguagePicker() {
           aria-pressed={id === text.language}
           aria-label={name}
           title={name}
-          className="h-9 min-w-9 rounded-md px-2 pt-[3px] text-[15px] font-semibold text-on-ink-soft transition-colors hover:text-white aria-pressed:bg-white/14 aria-pressed:text-white pointer-coarse:h-11 pointer-coarse:min-w-10"
+          className="h-9 min-w-9 rounded-md px-2 pt-[3px] text-base font-semibold text-on-ink-soft transition-colors [&:lang(gu)]:text-lg hover:text-white aria-pressed:bg-white/14 aria-pressed:text-white pointer-coarse:h-11 pointer-coarse:min-w-10"
           onClick={() => save(id)}
         >
           {short}

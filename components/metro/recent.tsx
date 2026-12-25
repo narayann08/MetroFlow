@@ -40,17 +40,17 @@ export function RecentTrips({ trips, onTrip, onClear }: RecentTripsProps) {
   return (
     <section>
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-[18px] leading-6 font-semibold">{text.recentTrips}</h2>
-        <button type="button" className="link text-[15px] pointer-coarse:py-2.5" aria-label={`${text.recentTrips}: ${text.remove}`} onClick={onClear}>
+        <h2 className="text-lg font-semibold">{text.recentTrips}</h2>
+        <button type="button" className="link text-base pointer-coarse:py-3" aria-label={`${text.recentTrips}: ${text.remove}`} onClick={onClear}>
           {text.remove}
         </button>
       </div>
       <ul className="mt-1">
         {trips.map((trip) => (
           <li key={`${trip.from.id} ${trip.to.id}`} className="border-b border-border">
-            <button type="button" className="group flex min-h-[52px] w-full items-center gap-3 py-2 text-left" onClick={() => onTrip(trip)}>
-              <span className="min-w-0 flex-1 pt-[3px] text-[16px] leading-6 font-semibold group-hover:text-accent">{text.fareOfTrip(text.name(trip.from), text.name(trip.to))}</span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
+            <button type="button" className="row group" onClick={() => onTrip(trip)}>
+              <span className="min-w-0 flex-1 pt-[3px] font-semibold group-hover:text-accent">{text.fareOfTrip(text.name(trip.from), text.name(trip.to))}</span>
+              <ChevronRight aria-hidden />
             </button>
           </li>
         ))}

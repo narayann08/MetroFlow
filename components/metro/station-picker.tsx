@@ -87,7 +87,7 @@ export function StationPicker({ value, onChange, ...field }: StationPickerProps)
       {...field}
       value={value && { id: value.id, name: text.name(value) }}
       search={search}
-      signOf={({ id }) => (stations[id] ? <StationDot station={stations[id]} /> : <MapPin className="size-[18px]" strokeWidth={2} />)}
+      signOf={({ id }) => (stations[id] ? <StationDot station={stations[id]} /> : <MapPin />)}
       nothingFound={text.nothingFound}
       clearLabel={text.clear(field.label)}
       onChange={choose}

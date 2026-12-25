@@ -26,10 +26,10 @@ export function StationSign({ station }: { station: Station }) {
   ]
   return (
     <div>
-      <h2 tabIndex={-1} className="sign text-[32px] outline-none sm:text-[36px]">
+      <h2 tabIndex={-1} className="sign text-3xl outline-none">
         {text.name(station)}
       </h2>
-      <p className="mt-0.5 flex flex-wrap gap-x-4 text-[17px] leading-6 text-soft">
+      <p className="mt-1 flex flex-wrap gap-x-4 text-lg text-soft">
         {names.map(({ lang, name }) => lang !== text.language && name && (
           <span key={lang} lang={lang}>
             {name}
@@ -50,7 +50,7 @@ export function LineBand({ line, station, onStation }: { line: LineId; station: 
     <div role="group" aria-label={text.nextStations(text.lines[line])} className={`${BOARD} band`} style={boardStyle(line)}>
       {before ? (
         <button type="button" onClick={() => onStation(before.id)}>
-          <ChevronLeft strokeWidth={2.5} aria-hidden />
+          <ChevronLeft aria-hidden />
           <span>{text.name(before)}</span>
         </button>
       ) : (
@@ -60,7 +60,7 @@ export function LineBand({ line, station, onStation }: { line: LineId; station: 
       {after ? (
         <button type="button" className="justify-end text-right" onClick={() => onStation(after.id)}>
           <span>{text.name(after)}</span>
-          <ChevronRight strokeWidth={2.5} aria-hidden />
+          <ChevronRight aria-hidden />
         </button>
       ) : (
         <span />

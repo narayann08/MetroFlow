@@ -44,8 +44,8 @@ export function CrowdNote({ crowd }: { crowd: Crowd }) {
 /** Something to know before leaving, in one or two sentences. */
 export function Caution({ children }: { children: ReactNode }) {
   return (
-    <p className="flex items-start gap-2 text-[15px] leading-[22px] text-warning">
-      <TriangleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden />
+    <p className="flex items-start gap-2 text-base text-warning">
+      <TriangleAlert className="mt-0.5" aria-hidden />
       <span>{children}</span>
     </p>
   )
@@ -59,5 +59,5 @@ export function HolidayNote({ holiday, isToday }: { holiday: HolidayName; isToda
 
 /** From GMRC's chart of December 2026 (lib/metro-frequency.ts). */
 export function GiftCityBus() {
-  return <p className="readout text-[15px] leading-[22px] text-soft">{useText().giftBus(clock("10:18"), clock("16:06"))}</p>
+  return <p className="readout text-base text-soft">{useText().giftBus(clock("10:18"), clock("16:06"))}</p>
 }

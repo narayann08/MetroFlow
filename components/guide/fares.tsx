@@ -22,11 +22,11 @@ export function Fares({ start }: { start: string }) {
         <StationPicker label={text.toLabel} labelAt="inside" placeholder={text.searchPlaceholder} value={to} onChange={setToId} />
       </div>
       {from && to && fare !== null && (
-        <p role="status" className="readout border-b border-border pb-5 text-[16px] leading-6">
+        <p role="status" className="readout border-b border-border pb-5 text-base">
           {text.fareOfTrip(text.name(from), text.name(to))}
-          <span className="mt-1 flex flex-wrap items-baseline gap-x-5">
-            <span className="sign text-[36px]">{rupees(fare)}</span>
-            <span className="text-[18px] font-semibold">
+          <span className="mt-1 flex flex-wrap items-baseline gap-x-4">
+            <span className="sign text-3xl">{rupees(fare)}</span>
+            <span className="text-lg font-semibold">
               {rupees(fare * 0.9)} {text.withCard}
             </span>
           </span>
@@ -34,12 +34,12 @@ export function Fares({ start }: { start: string }) {
       )}
       {from && (
         <section>
-          <h3 className="text-[18px] leading-6 font-semibold">{text.allFaresFrom(text.name(from))}</h3>
+          <h3 className="text-lg font-semibold">{text.allFaresFrom(text.name(from))}</h3>
           <dl className="readout mt-2">
             {faresFrom(from).map((group) => (
-              <div key={group.fare} className="grid grid-cols-[52px_minmax(0,1fr)] gap-3 border-b border-border py-2.5">
-                <dt className="text-[20px] leading-6 font-semibold">{rupees(group.fare)}</dt>
-                <dd className="text-[15px] leading-6">{group.stations.map((station) => text.name(station)).join(", ")}</dd>
+              <div key={group.fare} className="grid grid-cols-[52px_minmax(0,1fr)] gap-3 border-b border-border py-2">
+                <dt className="text-lg font-semibold">{rupees(group.fare)}</dt>
+                <dd className="text-base">{group.stations.map((station) => text.name(station)).join(", ")}</dd>
               </div>
             ))}
           </dl>

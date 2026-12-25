@@ -16,7 +16,7 @@ export function Install() {
       <Paragraphs lines={text.phone} />
       {install && (
         <button type="button" className="btn btn-primary btn-tall" onClick={install}>
-          <Download className="size-4" strokeWidth={2} aria-hidden />
+          <Download aria-hidden />
           {text.install}
         </button>
       )}

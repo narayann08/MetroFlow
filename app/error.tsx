@@ -12,7 +12,7 @@ export default function RouteError({ reset }: { error: Error & { digest?: string
   return (
     <MessagePage title="Something went wrong" text="The page could not be loaded. Check your internet and try again.">
       <button type="button" className="btn btn-primary" onClick={reset}>
-        <RotateCw className="size-4" strokeWidth={1.75} aria-hidden />
+        <RotateCw aria-hidden />
         Try again
       </button>
     </MessagePage>

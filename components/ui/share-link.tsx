@@ -45,7 +45,7 @@ export function ShareLink({ path, thing, message }: { path: string; thing: strin
   return (
     <div className="space-y-2">
       <button type="button" className="btn btn-secondary btn-tall w-full" onClick={canSend ? send : copy}>
-        <Icon className="size-4" strokeWidth={2} aria-hidden />
+        <Icon aria-hidden />
         {state === "copied" ? text.copied : canSend ? text.share(thing) : text.copyLink(thing)}
       </button>
       <span className="sr-only" role="status">

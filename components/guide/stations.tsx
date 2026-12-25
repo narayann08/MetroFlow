@@ -42,7 +42,7 @@ export function PlaceList({ onStation }: ListProps) {
   return (
     <>
       <Chips label={text.kinds[kind]} options={KINDS.map((value) => ({ value, label: text.kinds[value] }))} value={kind} onChange={setKind} />
-      <p className="text-[15px] leading-6 text-soft">{text.placesHint}</p>
+      <p className="text-base text-soft">{text.placesHint}</p>
       <ul className="border-t border-border">
         {places?.placesOfKind(kind).map(({ place, station, metres }) => (
           <StationRow key={place.id} station={station} title={place.name} detail={`${text.name(station)}, ${text.distance(metres)}`} onStation={(id) => onStation(id, { ...place, stationId: id, metres })} />

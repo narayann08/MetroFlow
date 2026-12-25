@@ -38,16 +38,16 @@ export function TravelTogether({ from, trip, date, now }: TravelTogetherProps) {
   const meeting = useMemo(() => friendId && meetOnTrain(friendId, from.id, trip.legs, date, now), [friendId, from, trip, date, now])
   const end = trip.legs.at(-1)!.stops.at(-1)!
   return (
-    <details className="group border-t border-border pt-4">
-      <summary className="flex list-none items-center justify-between gap-3 rounded-sm text-[18px] leading-8 font-semibold transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
+    <details className="border-t border-border pt-4">
+      <summary className="flex list-none items-center justify-between gap-3 rounded-sm text-lg leading-8 font-semibold transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
         {text.meet}
-        <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" strokeWidth={2} aria-hidden />
+        <ChevronDown className="-mr-1" aria-hidden />
       </summary>
-      <p className="mt-1 mb-3 text-[15px] leading-6 text-soft">{text.meetHint}</p>
+      <p className="mt-1 mb-3 text-base text-soft">{text.meetHint}</p>
       <StationPicker label={text.meetFrom} placeholder={text.searchPlaceholder} value={friendId ? stations[friendId] : null} onChange={setFriendId} />
-      <div role="status" className="readout mt-3 text-[16px] leading-6">
+      <div role="status" className="readout mt-3 text-base">
         {meeting && (
-          <ol className="space-y-1.5">
+          <ol className="space-y-2">
             {sentences(meeting, end, trip, text).map((sentence) => (
               <li key={sentence}>{sentence}</li>
             ))}

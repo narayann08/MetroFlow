@@ -18,8 +18,8 @@ function At({ what, station, wait }: { what: string; station: Station; wait?: st
   const text = useText()
   return (
     <p>
-      <span className="block text-sm leading-5 text-soft">{what}</span>
-      <span className="text-[17px] font-semibold">{text.name(station)}</span>
+      <span className="block text-sm text-soft">{what}</span>
+      <span className="text-lg font-semibold">{text.name(station)}</span>
       {wait && <span className="readout block">{wait}</span>}
     </p>
   )
@@ -31,16 +31,16 @@ function Ride({ leg, isAbout }: { leg: MetroLeg; isAbout: boolean }) {
   const ride = `${text.ride(text.lines[leg.lineId], text.ends(leg.towards))}, `
   if (leg.stops.length === 1) return <p>{ride + text.stops(1)}</p>
   return (
-    <details className="group">
+    <details>
       <summary className="list-none rounded-sm transition-colors hover:text-accent pointer-coarse:-my-2.5 pointer-coarse:py-2.5 [&::-webkit-details-marker]:hidden">
         {ride}
         <span className="whitespace-nowrap">
           {text.stops(leg.stops.length)}
-          <ChevronDown className="ml-1 inline size-4 align-[-3px] text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" strokeWidth={2} aria-hidden />
+          <ChevronDown className="ml-1 inline align-[-4px]" aria-hidden />
         </span>
       </summary>
-      <div className="readout mt-2 text-sm leading-5 text-soft">
-        {isAbout && <p className="mb-1.5">{text.approximate}</p>}
+      <div className="readout mt-2 text-sm text-soft">
+        {isAbout && <p className="mb-1">{text.approximate}</p>}
         <ol className="max-w-[320px] space-y-1">
           {leg.stops.map((stop, index) => (
             <li key={stop.id} className="flex justify-between gap-3">
@@ -83,11 +83,11 @@ export function MetroSteps({ trip, from, to }: { trip: MetroTrip; from: Station;
     )
   })
   return (
-    <ol className="text-[15px] leading-6" aria-label={text.yourTrip}>
+    <ol className="text-base" aria-label={text.yourTrip}>
       {steps.map(({ time, isAbout = false, what, above, below }, index) => (
         <li key={index} className="flex gap-3">
           <span className="readout w-[64px] shrink-0 text-right">
-            {time && isAbout && <span className="block text-[13px] leading-3 text-soft">{text.about} </span>}
+            {time && isAbout && <span className="block text-xs leading-3 text-soft">{text.about} </span>}
             {time && clock(time)}
           </span>
           {/* rides are the odd rows: track without a stop on it */}

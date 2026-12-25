@@ -13,7 +13,7 @@ const SOURCES: { what: keyof Words["credits"]; href: string; who: string }[] = [
 
 export function Credits({ names }: { names: Words["credits"] }) {
   return (
-    <dl className="space-y-3 text-[15px] leading-6">
+    <dl className="space-y-3 text-base">
       {SOURCES.map(({ what, href, who }) => (
         <div key={href}>
           <dt className="text-soft">{names[what]}</dt>
