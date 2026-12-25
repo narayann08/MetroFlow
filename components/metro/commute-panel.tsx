@@ -4,7 +4,7 @@
  * start page.
  */
 
-import { ArrowRight, ChevronRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { useState } from "react"
 import { StationPicker } from "@/components/metro/station-picker"
 import { headline } from "@/components/metro/trip-answer"
@@ -37,13 +37,13 @@ function WayTrains({ way: { title, from, to }, date, time, onTrip }: { way: Way;
   if (!trip) return null
   return (
     <section>
-      <h3 className="text-[16px] leading-6 text-soft">
+      <h3 className="text-base text-soft">
         <span className="font-semibold text-foreground">{text[title]}</span>, {text.fareOfTrip(text.name(from), text.name(to))}
       </h3>
-      <p className="sign readout mt-1 text-[26px]">{headline(trip, time, text)}</p>
-      <p className="readout mb-3 text-[15px] leading-6 text-soft">{trip.every && text.capital(text.every(trip.every))}</p>
+      <p className="sign readout mt-1 text-xl">{headline(trip, time, text)}</p>
+      <p className="readout mb-3 text-base text-soft">{trip.every && text.capital(text.every(trip.every))}</p>
       <TripTrains trip={trip} chosen={null} onChoose={(index) => onTrip(from.id, to.id, { kind: "leave", date: addDays(date, trip.isNextDay ? 1 : 0), time: trip.next[index] })} />
-      <button type="button" className="link mt-3 text-[15px] pointer-coarse:py-2" onClick={() => onTrip(from.id, to.id, null)}>
+      <button type="button" className="link mt-3 text-base pointer-coarse:py-2" onClick={() => onTrip(from.id, to.id, null)}>
         {text.wholeTrip}
       </button>
     </section>
@@ -66,7 +66,7 @@ function CommuteForm({ commute, onSave }: { commute: Commute | null; onSave: (co
       <StationPicker label={text.home} placeholder={text.searchPlaceholder} value={home ? stations[home] : null} onChange={setHome} />
       <StationPicker label={text.work} placeholder={text.searchPlaceholder} value={work ? stations[work] : null} onChange={setWork} />
       {isTwice && (
-        <p role="alert" className="text-[15px] leading-6 text-warning">
+        <p role="alert" className="text-base text-warning">
           {text.twice(text.name(stations[home]))}
         </p>
       )}
@@ -83,7 +83,7 @@ export function CommutePanel({ date, time, onTrip }: { date: string; time: strin
   const [isChanging, setIsChanging] = useState(false)
   return (
     <section aria-label={text.commuteTitle} className="animate-fade">
-      <h2 tabIndex={-1} className="sign text-[28px] outline-none">
+      <h2 tabIndex={-1} className="sign text-2xl outline-none">
         {text.commuteTitle}
       </h2>
       {commute && !isChanging ? (
@@ -104,7 +104,7 @@ export function CommutePanel({ date, time, onTrip }: { date: string; time: strin
         </>
       ) : (
         <>
-          <p className="mt-2 text-[16px] leading-6 text-soft">{text.commuteIntro}</p>
+          <p className="mt-2 text-base text-soft">{text.commuteIntro}</p>
           <CommuteForm
             commute={commute}
             onSave={(next) => {
@@ -114,7 +114,7 @@ export function CommutePanel({ date, time, onTrip }: { date: string; time: strin
           />
         </>
       )}
-      <p className="mt-3 text-sm leading-5 text-soft">{text.keptHere}</p>
+      <p className="mt-3 text-sm text-soft">{text.keptHere}</p>
     </section>
   )
 }
@@ -128,17 +128,15 @@ export function CommuteGlance({ date, time, onTrip }: { date: string; time: stri
   const trip = metroTrip(from.id, to.id, date, time)
   if (!trip) return null
   return (
-    <button type="button" className="trip-train flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left" onClick={() => onTrip(from.id, to.id, null)}>
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-x-1.5 text-[15px] leading-6 text-soft">
-          {text[title]}, {text.name(from)}
-          <ArrowRight className="size-3.5" strokeWidth={2} aria-hidden />
-          {text.name(to)}
+    <button type="button" className="trip-train row px-3" onClick={() => onTrip(from.id, to.id, null)}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-soft">
+          {text[title]}, {text.fareOfTrip(text.name(from), text.name(to))}
         </span>
-        <span className="readout block text-[18px] leading-6 font-semibold">{headline(trip, time, text)}</span>
-        {trip.every && <span className="readout block text-sm leading-5 text-soft">{text.capital(text.every(trip.every))}</span>}
+        <span className="readout block text-lg font-semibold">{headline(trip, time, text)}</span>
+        {trip.every && <span className="readout block text-sm text-soft">{text.capital(text.every(trip.every))}</span>}
       </span>
-      <ChevronRight className="size-5 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
+      <ChevronRight aria-hidden />
     </button>
   )
 }

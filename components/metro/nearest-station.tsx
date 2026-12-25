@@ -16,12 +16,14 @@ import { cn } from "@/lib/utils"
 interface NearestStationProps {
   /** Written on a wide button of its own. Without it, it is the short one beside the search. */
   label?: string
+  /** The one thing to press on the start page. Beside a chosen station it steps back. */
+  isMain?: boolean
   /** Once the start of a trip is filled in the button goes, and what it found stays to read. */
   hasButton?: boolean
   onFound: (stationId: string, here: Position) => void
 }
 
-export function NearestStation({ label, hasButton = true, onFound }: NearestStationProps) {
+export function NearestStation({ label, isMain = false, hasButton = true, onFound }: NearestStationProps) {
   const text = useText()
   const { isAsking, answer, find } = useMyPosition((here) => {
     const nearest = nearestOfAll(here.lat, here.lon)
@@ -34,15 +36,15 @@ export function NearestStation({ label, hasButton = true, onFound }: NearestStat
       {hasButton && (
         <button
           type="button"
-          className={cn("btn btn-tall", label ? "btn-secondary w-full" : "btn-primary")}
+          className={cn("btn btn-tall", isMain ? "btn-primary" : "btn-secondary", label && "w-full")}
           aria-label={isAsking ? text.findingYou : (label ?? text.nearestStation)}
           onClick={find}
         >
-          <LocateFixed className={cn("size-[18px]", isAsking && "animate-spin motion-reduce:animate-none")} strokeWidth={2} aria-hidden />
+          <LocateFixed className={isAsking ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden />
           {label ?? text.nearest}
         </button>
       )}
-      <p role="status" className="col-span-2 text-sm leading-5 text-soft empty:hidden">
+      <p role="status" className="col-span-2 text-sm text-soft empty:hidden">
         {answer?.kind === "problem" && `${text.noPosition[answer.problem]} ${text.searchInstead}`}
         {answer?.kind === "found" && `${text.nearestIs(text.name(answer.found.station), text.distance(answer.found.metres))}${answer.isRough ? ` ${text.roughPosition}` : ""}`}
       </p>

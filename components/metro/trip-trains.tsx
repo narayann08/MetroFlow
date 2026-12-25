@@ -38,8 +38,8 @@ function Time({ time, isAbout, className }: { time: string; isAbout: boolean; cl
   const text = useText()
   return (
     <span className={className}>
-      {isAbout && <span className="block text-[13px] leading-4 text-soft">{text.about} </span>}
-      <span className="block text-[17px] leading-6 font-semibold whitespace-nowrap">{text.said(time, false)}</span>
+      {isAbout && <span className="block text-xs text-soft">{text.about} </span>}
+      <span className="block text-lg font-semibold whitespace-nowrap">{text.said(time, false)}</span>
     </span>
   )
 }
@@ -54,18 +54,19 @@ interface TripTrainsProps {
 export function TripTrains({ trip, chosen, onChoose }: TripTrainsProps) {
   const text = useText()
   return (
-    <ul className="readout space-y-2">
+    // one grid for all of them, so that the times and the tracks stand under each other
+    <ul className="readout grid grid-cols-[auto_minmax(0,1fr)_auto] gap-y-2">
       {trip.next.map((time, index) => (
-        <li key={time}>
+        <li key={time} className="col-span-3 grid grid-cols-subgrid">
           <button
             type="button"
             aria-pressed={chosen === null ? undefined : index === chosen}
-            className="trip-train grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-3 px-3 pt-2 pb-1.5 text-left"
+            className="trip-train col-span-3 grid grid-cols-subgrid items-end gap-x-3 px-3 pt-2 pb-1.5 text-left"
             onClick={() => onChoose(index)}
           >
             <Time time={time} isAbout={trip.startsOnBlue} />
             <span className="mb-1.5 min-w-0 text-center">
-              <span className="block truncate text-[13px] leading-4 text-soft">
+              <span className="block truncate text-xs text-soft">
                 {trip.usesBlue && `${text.about} `}
                 {text.minutes(withTrain(trip, index).minutes)}
               </span>

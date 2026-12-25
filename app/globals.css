@@ -78,12 +78,29 @@
   --color-border-strong: var(--border-strong);
   --color-ring: var(--accent);
 
-  /* signs have small corners */
-  --radius-sm: 3px;
-  --radius-md: 5px;
-  --radius-lg: 8px;
+  /* Seven sizes of text: notes, captions, text, names and figures, headings, answers, station names. */
+  --text-xs: 13px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 15px;
+  --text-base--line-height: 24px;
+  --text-lg: 17px;
+  --text-lg--line-height: 24px;
+  --text-xl: 22px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 36px;
+  --text-3xl--line-height: 40px;
+
+  /* Signs have small corners. What lies 4px inside a corner has one that is 4px smaller. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-timing-function: var(--ease-out);
 }
 
 @layer base {
@@ -141,6 +158,44 @@
     letter-spacing: -0.012em;
     line-height: 1.12;
   }
+  /* Every icon: one size, and the line of its set. */
+  .lucide {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+  /* A row that leads somewhere, with an arrow at its end. The arrow has air around it in its own
+     picture, so it moves out until it stands under the times and the ends of the lines. */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding-block: 8px;
+    text-align: left;
+  }
+  .row > .lucide:last-child,
+  .to-train > .lucide {
+    margin-right: -6px;
+  }
+  .row > .lucide:last-child,
+  .lucide-chevron-down {
+    color: var(--muted-foreground);
+  }
+  /* It points up while what it opens is open. */
+  .lucide-chevron-down {
+    transition: rotate 150ms var(--ease-out);
+  }
+  [aria-expanded="true"] > .lucide-chevron-down,
+  [open] > summary .lucide-chevron-down {
+    rotate: 180deg;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lucide-chevron-down {
+      transition: none;
+    }
+  }
 
   /* One button: same height, radius and type everywhere. */
   .btn {
@@ -174,7 +229,6 @@
   /* As high as a field, to stand beside one. */
   .btn-tall {
     height: 48px;
-    font-size: 16px;
   }
   .btn-icon {
     width: 40px;
@@ -185,6 +239,11 @@
   }
   .btn-icon svg {
     margin-top: 0;
+  }
+  /* The way back: its arrow stands above the first letter of the title. */
+  .btn-back {
+    margin-left: -16px;
+    padding-inline: 12px;
   }
   .btn-primary {
     background: var(--primary);
@@ -440,8 +499,8 @@
   left: 50%;
   display: none;
   translate: calc(var(--place) * -100%); /* from the first stop it grows to the right, from the last to the left */
-  padding: 3px 7px 0;
-  border-radius: 3px;
+  padding: 3px 8px 0;
+  border-radius: var(--radius-sm);
   background: var(--ink);
   color: #ffffff;
   font-size: 13px;
@@ -495,8 +554,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: stretch;
-  gap: 10px;
-  min-height: 46px;
+  gap: 8px;
+  min-height: 48px;
 }
 .band h3 {
   align-self: center;
@@ -521,9 +580,6 @@
   margin-right: -6px;
 }
 .band svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
   margin-top: -3px;
 }
 .band button:hover span {
@@ -754,8 +810,8 @@
 .mf-metro-stop b[data-selected="true"],
 .mf-chosen b,
 .mf-metro-stop:is(:hover, :focus-visible) b[data-shown="false"] {
-  padding: 2px 7px;
-  border-radius: 3px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
   background: var(--ink);
   color: #ffffff;
   text-shadow: none;
@@ -808,9 +864,9 @@
   position: absolute;
   left: var(--x);
   top: var(--y);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
   white-space: nowrap;
 }
@@ -893,11 +949,11 @@
   background: var(--ink);
   color: #ffffff;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   padding: 4px 8px;
   box-shadow: var(--shadow-float);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 

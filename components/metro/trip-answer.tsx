@@ -26,7 +26,11 @@ import type { Text } from "@/lib/words"
 /** GMRC takes 10% off with a National Common Mobility Card. */
 const CARD_SHARE = 0.9
 
-/** The line people look for first: "Next train in 9 min". `now` is null for a trip on another day. */
+/** One train is left. `now` is null for a trip on another day. */
+const isLastTrain = (trip: MetroTrip, now: string | null) =>
+  now !== null && !trip.isNextDay && !trip.isFirst && trip.next.length === 1 && trip.legs[0].departs === trip.last
+
+/** The line people look for first: "Next train in 9 min". */
 export function headline(trip: MetroTrip, now: string | null, text: Text): string {
   const { departs } = trip.legs[0]
   const said = text.said(departs, trip.startsOnBlue)
@@ -34,7 +38,7 @@ export function headline(trip: MetroTrip, now: string | null, text: Text): strin
   const wait = now && countdown(departs, now, trip.startsOnBlue, text)
   if (!now || trip.best > 0) return `${text.leaves} ${wait || said}`
   if (trip.isFirst) return text.firstTrain(said)
-  if (trip.next.length === 1 && departs === trip.last) return wait ? text.lastTrainIn(wait) : text.lastTrain(said)
+  if (isLastTrain(trip, now)) return wait ? text.lastTrainIn(wait) : text.lastTrain(said)
   return text.nextTrain(wait || said)
 }
 
@@ -54,8 +58,8 @@ function LeaveEarlier({ trip, to }: { trip: MetroTrip; to: Station }) {
 function Fact({ what, children }: { what: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-sm leading-5 text-soft">{what}</dt>
-      <dd className="text-[18px] leading-6 font-semibold">{children}</dd>
+      <dt className="text-sm text-soft">{what}</dt>
+      <dd className="text-lg font-semibold">{children}</dd>
     </div>
   )
 }
@@ -77,11 +81,11 @@ function Facts({ trip, crowd }: { trip: MetroTrip; crowd: Crowd | null }) {
         <Fact what={text.changes}>{changes.join(", ") || text.noChange}</Fact>
       </dl>
       {crowd && (
-        <p className="mt-2 text-[15px] leading-6 text-soft">
+        <p className="mt-2 text-base text-soft">
           <CrowdNote crowd={crowd} />
         </p>
       )}
-      <label className="mt-1 -ml-1 flex w-fit cursor-pointer items-center gap-2.5 px-1 py-1.5 text-[15px] leading-6 pointer-coarse:py-2.5">
+      <label className="mt-1 -ml-1 flex w-fit cursor-pointer items-center gap-2 px-1 py-1.5 text-base pointer-coarse:py-2.5">
         <input type="checkbox" className="size-[18px] accent-ink" checked={hasCard} onChange={() => saveCard(hasCard ? null : "yes")} />
         {text.haveCard}
       </label>
@@ -117,16 +121,17 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
   const latest = trip.next.at(-1)!
   const arrives = trip.legs.at(-1)!.times.at(-1)!
   const [start, end] = [text.name(from), text.name(to)]
+  const nowThere = (when?.date ?? today) === today ? time : null
   return (
     <section className="animate-fade space-y-5" aria-label={text.fareOfTrip(start, end)}>
       <div>
         <div className={`${BOARD} py-4`} style={boardStyle(lineId)} data-first>
-          <h2 tabIndex={-1} className="sign readout text-[28px] outline-none sm:text-[30px]">
-            {headline(trip, (when?.date ?? today) === today ? time : null, text)}
+          <h2 tabIndex={-1} className="sign readout text-2xl outline-none">
+            {headline(trip, nowThere, text)}
           </h2>
-          <p className="mt-1 text-[16px] leading-6">{text.ride(text.lines[lineId], text.ends(towards))}</p>
+          <p className="mt-1 text-lg font-medium">{text.ride(text.lines[lineId], text.ends(towards))}</p>
           {(trip.every || !isToday) && (
-            <p className="readout text-[15px] leading-6">
+            <p className="readout text-base">
               {!isToday && `${longDate(date, text.language)}${trip.every ? ", " : ""}`}
               {trip.every && (isToday ? text.capital(text.every(trip.every)) : text.every(trip.every))}
             </p>
@@ -136,9 +141,9 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
           <div className="relative -mx-4 border-b border-border px-4 pt-2 pb-3 transition-colors hover:bg-muted/60 sm:-mx-6 sm:px-6">
             <ApproachStrip stationId={from.id} trainId={trainId} isAbout={trip.startsOnBlue}>
               {/* its area covers the whole row */}
-              <button type="button" className="inline-flex items-center gap-0.5 text-[15px] font-semibold text-foreground after:absolute after:inset-0" onClick={() => onShowTrain(trainId)}>
+              <button type="button" className="to-train inline-flex items-center gap-1 text-base font-semibold text-foreground after:absolute after:inset-0" onClick={() => onShowTrain(trainId)}>
                 {text.showTrain}
-                <ChevronRight className="-mt-0.5 size-4" strokeWidth={2.5} aria-hidden />
+                <ChevronRight className="-mt-0.5" aria-hidden />
               </button>
             </ApproachStrip>
           </div>
@@ -147,10 +152,10 @@ export function TripAnswer({ trip, from, to, when, today, time, running, onChoos
       {holiday && <HolidayNote holiday={holiday} isToday={false} />}
       <div>
         <TripTrains trip={trip} chosen={trip.best} onChoose={onChoose} />
-        <div className="readout mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm leading-5 text-soft">
-          <span>{trip.last && text.lastTrain(text.said(trip.last, trip.startsOnBlue))}</span>
+        <div className="readout mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm text-soft">
+          <span>{trip.last && !isLastTrain(trip, nowThere) && text.lastTrain(text.said(trip.last, trip.startsOnBlue))}</span>
           {trip.last !== latest && (
-            <button type="button" className="link text-[15px] pointer-coarse:py-3" onClick={() => onWhen({ kind: "leave", date, time: addMinutes(latest, 1) })}>
+            <button type="button" className="link text-base pointer-coarse:py-3" onClick={() => onWhen({ kind: "leave", date, time: addMinutes(latest, 1) })}>
               {text.laterTrains}
             </button>
           )}

@@ -46,7 +46,7 @@ function LaterTrains({ row }: { row: BoardRow }) {
   return (
     <>
       <p>{text.then(text.saidAll(later, row.isAbout), later.at(-1) === row.last)}</p>
-      {hasEnds && <p className="text-sm leading-5 text-soft">{text.allEndAt(text.ends(row.ends[0]))}</p>}
+      {hasEnds && <p className="text-sm text-soft">{text.allEndAt(text.ends(row.ends[0]))}</p>}
     </>
   )
 }
@@ -71,11 +71,11 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
   return (
     <li>
       <div className={cn("py-4", onShowTrain && "relative -mx-4 px-4 transition-colors hover:bg-muted/60 sm:-mx-6 sm:px-6")}>
-        <h4 className="text-[16px] leading-6 font-medium">{text.capital(text.towards(text.ends(row.towards)))}</h4>
+        <h4 className="text-base font-medium">{text.capital(text.towards(text.ends(row.towards)))}</h4>
         <p className="readout mt-1 flex flex-wrap items-baseline justify-between gap-x-3" data-first>
-          <span className={row.isNextDay ? "sign text-[20px] leading-7" : "sign text-[30px] leading-9"}>{main}</span>
+          <span className={row.isNextDay ? "sign text-xl" : "sign text-2xl"}>{main}</span>
           {(beside || (hasEnds && !row.isNextDay && new Set(row.ends).size > 1)) && (
-            <span className="text-[17px] font-medium">
+            <span className="text-lg font-medium">
               {beside} {hasEnds && new Set(row.ends).size > 1 && text.to(text.ends(row.ends[0]))}
             </span>
           )}
@@ -85,9 +85,9 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
             {crowd && <CrowdNote crowd={crowd} />}
           </ApproachStrip>
         )}
-        <div className="readout mt-2 text-[15px] leading-6">
+        <div className="readout mt-2 text-base">
           <LaterTrains row={row} />
-          <p className="flex flex-wrap justify-between gap-x-4 text-sm leading-5 text-soft">
+          <p className="flex flex-wrap justify-between gap-x-4 text-sm text-soft">
             {row.every && <span>{text.capital(text.every(row.every))}</span>}
             {row.isNextDay && <span>{text.lastHasGone}</span>}
             {last && <span>{last}</span>}
@@ -96,24 +96,24 @@ function Row({ row, date, now, stationId, onShowTrain }: RowProps) {
         <div className="mt-2 flex items-center justify-between gap-3">
           <button
             type="button"
-            className="relative z-10 inline-flex items-center gap-1 rounded-sm text-[15px] leading-5 font-semibold transition-colors hover:text-accent pointer-coarse:-my-3 pointer-coarse:py-3"
+            className="relative z-10 inline-flex items-center gap-1 rounded-sm text-base leading-5 font-semibold transition-colors hover:text-accent pointer-coarse:-my-3 pointer-coarse:py-3"
             aria-expanded={showsAll}
             aria-label={`${text.allTrains}, ${direction}`}
             onClick={() => setShowsAll(!showsAll)}
           >
             {text.allTrains}
-            <ChevronDown className={cn("-mt-0.5 size-4 transition-transform motion-reduce:transition-none", showsAll && "rotate-180")} strokeWidth={2.5} aria-hidden />
+            <ChevronDown className="-mt-0.5" aria-hidden />
           </button>
           {onShowTrain && (
             // its area covers the whole row
             <button
               type="button"
-              className="inline-flex shrink-0 items-center gap-0.5 text-[15px] leading-5 font-semibold after:absolute after:inset-0"
+              className="to-train inline-flex shrink-0 items-center gap-1 text-base leading-5 font-semibold after:absolute after:inset-0"
               aria-label={`${text.showTrain}, ${direction}`}
               onClick={onShowTrain}
             >
               {text.showTrain}
-              <ChevronRight className="-mt-0.5 size-4" strokeWidth={2.5} aria-hidden />
+              <ChevronRight className="-mt-0.5" aria-hidden />
             </button>
           )}
         </div>
@@ -130,8 +130,8 @@ function NearHere({ station }: { station: Station }) {
   if (near.length === 0) return null
   return (
     <section className="mt-6">
-      <h3 className="text-[18px] leading-6 font-semibold">{text.nearHere}</h3>
-      <ul className="readout mt-2 text-[15px] leading-6">
+      <h3 className="text-lg font-semibold">{text.nearHere}</h3>
+      <ul className="readout mt-2 text-base">
         {near.map(({ place, metres }) => (
           <li key={place.id} className="flex justify-between gap-4 border-b border-border py-1.5">
             <span className="min-w-0">{place.name}</span>
@@ -160,13 +160,13 @@ interface StationPanelProps {
 export function StationPanel({ station, rows, date, time, running, onShowTrain, onStation, onTripFrom, onTripTo }: StationPanelProps) {
   const text = useText()
   return (
-    <section aria-label={text.name(station)} className="animate-fade">
+    <section aria-label={text.name(station)} className="animate-fade pt-1">
       <StationSign station={station} />
       <div className="@container mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-        <button type="button" className="btn btn-primary px-1 pointer-coarse:h-11" onClick={onTripFrom}>
+        <button type="button" className="btn btn-secondary px-1 pointer-coarse:h-11" onClick={onTripFrom}>
           {text.tripFromHere}
         </button>
-        <button type="button" className="btn btn-primary px-1 pointer-coarse:h-11" onClick={onTripTo}>
+        <button type="button" className="btn btn-secondary px-1 pointer-coarse:h-11" onClick={onTripTo}>
           {text.tripToHere}
         </button>
         <a
@@ -176,7 +176,7 @@ export function StationPanel({ station, rows, date, time, running, onShowTrain, 
           title={text.directions}
           className="btn btn-secondary px-3 pointer-coarse:h-11"
         >
-          <Navigation className="size-[18px]" strokeWidth={2} aria-hidden />
+          <Navigation aria-hidden />
           <span className="sr-only @sm:not-sr-only">{text.directions}</span>
         </a>
       </div>

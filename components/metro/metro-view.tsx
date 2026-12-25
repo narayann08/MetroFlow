@@ -253,7 +253,7 @@ export function MetroView() {
     if (view === "trains" && !station) {
       return (
         <div className="metro-start space-y-5">
-          {recentStations.length > 0 ? <RecentStations recent={recentStations} onStation={leadTo} /> : <p className="text-[15px] leading-6 text-soft">{text.startHint}</p>}
+          {recentStations.length > 0 ? <RecentStations recent={recentStations} onStation={leadTo} /> : <p className="text-base text-soft">{text.startHint}</p>}
           {times && today && now && <times.CommuteGlance date={today} time={now} onTrip={openTrip} />}
           <FindMyTrain trainsHere={times && times.trainsHere} onTrain={(id) => openTrain(id, true)} />
           {times && today && now ? <times.LinesNow date={today} time={now} onStation={pickStation} onTrain={openTrain} /> : <LinesList figures={null} />}
@@ -283,7 +283,7 @@ export function MetroView() {
         />
       )
     }
-    if (!trip || !from || !to) return when && <p className="text-[16px] leading-6">{text.noTrainBy(text.said(when.time, false))}</p>
+    if (!trip || !from || !to) return when && <p className="text-base">{text.noTrainBy(text.said(when.time, false))}</p>
     return (
       <times.TripAnswer
         trip={trip}
@@ -335,6 +335,7 @@ export function MetroView() {
               <StationPicker label={text.stationLabel} labelAt="hidden" placeholder={text.searchPlaceholder} value={station} onChange={pickStation} />
               <NearestStation
                 key={handPicks}
+                isMain={!station}
                 onFound={(id, position) => {
                   setHere(position)
                   setPlace(null)
@@ -346,18 +347,18 @@ export function MetroView() {
           {view === "trip" && <TripFields key={focusOn} from={from} to={to} focusOn={focusOn} onChange={pickTrip} />}
           {view === "trip" && today && now && <WhenFields when={when} today={today} now={now} onChange={(next) => adjust({ ...link, when: next })} />}
           {twice && (
-            <p role="alert" className="text-[15px] leading-6 text-warning">
+            <p role="alert" className="text-base text-warning">
               {text.twice(text.name(stations[twice]))}
             </p>
           )}
-          {mark && <p className="text-[15px] leading-6 text-soft">{text.placeNote(mark.name, text.name(stations[mark.stationId]), text.distance(mark.metres))}</p>}
+          {mark && <p className="text-base text-soft">{text.placeNote(mark.name, text.name(stations[mark.stationId]), text.distance(mark.metres))}</p>}
           {isOffline && (
-            <p role="status" className="text-[15px] leading-6 text-warning">
+            <p role="status" className="text-base text-warning">
               {text.offline}
             </p>
           )}
           {holiday && view !== "guide" && <HolidayNote holiday={holiday} isToday />}
-          {view === "trip" && !hasTrip && <p className="text-[16px] leading-6">{tripHint}</p>}
+          {view === "trip" && !hasTrip && <p className="text-base">{tripHint}</p>}
           {view === "trip" && (
             <NearestStation
               key={handPicks}
@@ -375,7 +376,7 @@ export function MetroView() {
         </div>
       </div>
       {view !== "guide" && (
-        <p className="mt-auto pt-8 text-sm leading-5 text-muted-foreground">
+        <p className="mt-auto pt-8 text-sm text-muted-foreground">
           {text.sources}{" "}
           <button type="button" className="link" onClick={() => openTopic("about")}>
             {text.allSources}
