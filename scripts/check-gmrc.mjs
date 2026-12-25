@@ -114,9 +114,8 @@ async function main() {
   const news = looks.flatMap((look) => look.value ?? []).filter((line) => !seen.includes(line))
   console.log(news.length > 0 ? news.join("\n") : "Nothing new.")
   if (isOnGitHub && news.length > 0) {
-    const [owner] = process.env.GITHUB_REPOSITORY.split("/")
     const date = new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" })
-    await askGitHub("issues", { title: `News about the metro, ${date}`, body: issueText(news, process.env.GITHUB_REPOSITORY), assignees: [owner] })
+    await askGitHub("issues", { title: `News about the metro, ${date}`, body: issueText(news, process.env.GITHUB_REPOSITORY) })
   }
   // One that can't be reached doesn't stop the others. The run then ends as failed, and GitHub mails that too.
   for (const { reason } of looks.filter((look) => look.status === "rejected")) {
