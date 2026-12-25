@@ -231,20 +231,31 @@ test("another of the next trains can be chosen, and a link opens that very train
   await expect(page).toHaveURL(/leave=2026-12-23T/)
 })
 
+test("the times and the tracks of the next trains stand under each other, also from 9 to 10 pm", async ({ page }) => {
+  await prepare(page)
+  await page.goto("/?from=paldi&to=apmc&leave=2026-12-28T21:40")
+  const trains = trip(page, "Paldi", "APMC").locator(".trip-train")
+  await expect(trains).toHaveCount(3)
+  const times = await trains.allTextContents()
+  expect([times[0].startsWith("9:"), times[2].startsWith("10:")]).toEqual([true, true])
+  const tracks = await trains.locator(".trip-bar").evaluateAll((bars) => bars.map((bar) => [bar.getBoundingClientRect().left, bar.getBoundingClientRect().right].join()))
+  expect(new Set(tracks).size).toBe(1)
+})
+
 test("a trip can be asked for another day, to leave or to be there by a time", async ({ page }) => {
   await prepare(page)
   await page.goto("/?from=thaltej&to=paldi")
   await expect(trip(page, "Thaltej", "Paldi")).toBeVisible()
   await page.getByRole("radio", { name: "Arrive by" }).click()
   await page.getByLabel("Day").fill("2026-12-26")
-  await page.getByLabel("Time").selectOption({ label: `10${NBSP}am` })
+  await page.getByLabel("Time").selectOption({ label: `10:00${NBSP}am` })
   await expect(page).toHaveURL(/from=thaltej&to=paldi&arrive=2026-12-26T10:00$/)
   const answer = trip(page, "Thaltej", "Paldi")
   await expect(answer).toContainText(/Saturday,? 26 December/)
   const arrival = (await answer.getByRole("button", { pressed: true }).textContent())!
-  expect(arrival).toMatch(/about (9:[345]\d|10)\u00a0am$/)
-  await page.getByLabel("Time").selectOption({ label: `5${NBSP}am` })
-  await expect(page.getByRole("main")).toContainText(`No train gets there by 5${NBSP}am on that day`)
+  expect(arrival).toMatch(/about (9:[345]\d|10:00)\u00a0am$/)
+  await page.getByLabel("Time").selectOption({ label: `5:00${NBSP}am` })
+  await expect(page.getByRole("main")).toContainText(`No train gets there by 5:00${NBSP}am on that day`)
   await page.getByRole("radio", { name: "Leave now" }).click()
   await expect(answer).toContainText("Next train in about")
   // a holiday on the day of the trip
@@ -669,6 +680,36 @@ test("the map says how many trains run, and a click on one opens it", async ({ p
   await page.getByRole("button", { name: "Back to all lines" }).click()
   await expect(page.getByRole("main")).toContainText("The metro right now")
 })
+
+for (const size of [{ width: 1440, height: 860 }, { width: 360, height: 740 }]) {
+  test(`at ${size.width} px the names on the map are whole: no train, no button and no other name lies over one`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await prepare(page)
+    await page.goto("/")
+    await expect.poll(() => map(page).locator(".mf-train").count()).toBeGreaterThan(10)
+    const covered = await map(page).evaluate((element) => {
+      const names = [...element.querySelectorAll('.mf-metro-stop b[data-shown="true"]')].map((name) => ({ name: name.textContent, box: name.getBoundingClientRect() }))
+      const over = [...element.querySelectorAll(".leaflet-control-zoom, p")].map((button) => button.getBoundingClientRect())
+      // a train is a slanted box: circles along its middle, each as wide as the train
+      const circles = [...element.querySelectorAll<HTMLElement>(".mf-train")].flatMap((train) => {
+        const [{ left, right, top, bottom }, i] = [train.querySelector("i")!.getBoundingClientRect(), train.querySelector("i")!]
+        const [length, width, turn] = [i.offsetWidth, i.offsetHeight, (parseFloat(train.style.getPropertyValue("--turn")) * Math.PI) / 180]
+        const reach = (length - width) / 2
+        return [-1, -0.5, 0, 0.5, 1].map((step) => ({ x: (left + right) / 2 + Math.sin(turn) * reach * step, y: (top + bottom) / 2 - Math.cos(turn) * reach * step, radius: width / 2 }))
+      })
+      const EDGE = 3 // the letters don't fill their box
+      const isUnder = ({ left, right, top, bottom }: DOMRect) => (other: DOMRect) => left + EDGE < other.right && right - EDGE > other.left && top + EDGE < other.bottom && bottom - EDGE > other.top
+      return names
+        .filter(({ box }, index) => {
+          const isTouched = circles.some(({ x, y, radius }) => Math.hypot(x - Math.max(box.left + EDGE, Math.min(x, box.right - EDGE)), y - Math.max(box.top + EDGE, Math.min(y, box.bottom - EDGE))) < radius)
+          return isTouched || over.some(isUnder(box)) || names.some((other, place) => place !== index && isUnder(box)(other.box))
+        })
+        .map(({ name }) => name)
+    })
+    expect(covered).toEqual([])
+    await expect(map(page).locator('.mf-metro-stop b[data-shown="true"]')).toHaveCount(8) // where you change, and the ends of the lines
+  })
+}
 
 test("the trains move by the timetable, and none runs at night", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 860 })
