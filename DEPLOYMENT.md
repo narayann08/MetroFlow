@@ -4,7 +4,8 @@ There is only one part: the website, on [Vercel](https://vercel.com). It has no 
 
 1. **Import:** On Vercel, choose Add New > Project and import this repo. Change nothing: Vercel sees that it is a Next.js site, the Root Directory is the main folder, and no environment variables are needed. Press Deploy.
 2. **Check the address:** Open `https://<your-site>.vercel.app/sitemap.xml`. It should contain that same address. If it says `localhost`, set `NEXT_PUBLIC_SITE_URL` to the site's address under Settings > Environment Variables and redeploy.
-3. **Try it on a phone**, with the list [below](#what-to-try-on-a-phone).
+3. **Count the visits**, if you want to: open Analytics in the project on Vercel and press Enable. The site has the rest already (`components/layout/visits.tsx`).
+4. **Try it on a phone**, with the list [below](#what-to-try-on-a-phone).
 
 From then on, every push to `main` puts the new version online within a minute or two. The tests in `ci.yml` run on the same push, but Vercel doesn't wait for them. If something is broken, open Deployments on Vercel and go back to an earlier one.
 

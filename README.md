@@ -186,6 +186,7 @@ To put it online, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 
 - **MetroFlow is not connected to GMRC.** Before a trip that matters, check the times at the station.
 - **How full a train is** ("usually some room") is a guess from the hour and the line. Nobody counts.
+- **Visits are counted** with Vercel Web Analytics, without cookies. The stations somebody looks up are cut off before anything is sent.
 - **The parking list** has not been checked on site, and the page says so.
 - **Timetable and fares** are from [Gujarat Metro (GMRC)](https://www.gujaratmetrorail.com).
 - **Map, station positions, track and most of the places** are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL.

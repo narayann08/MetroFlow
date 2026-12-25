@@ -5,6 +5,7 @@
 
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
+import { Visits } from "@/components/layout/visits"
 import { FIRST_PAINT_SCRIPT } from "@/lib/first-paint"
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site"
 import "./globals.css"
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-dvh bg-card font-sans text-base text-foreground antialiased">
         <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_SCRIPT }} />
         {children}
+        {process.env.VERCEL && <Visits />}
       </body>
     </html>
   )

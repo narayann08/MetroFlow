@@ -481,6 +481,7 @@ export const en: Words = {
     "\"About\" means that GMRC prints no times for that train. On the Red Line ours can be a minute or two off. For the Blue Line GMRC only says how often trains run, so ours are worked out from that and can be a few minutes off.",
     "How full a train is, is a guess from the hour and the line. Nobody counts.",
     "There are no accounts. Your language, card, daily trip, last searches and recent trips are kept on this device only, and your position is never sent or kept.",
+    "Visits are counted, without cookies: the time, the kind of device, the page you came from, and the city that your internet connection points to. The stations you look up are not part of that.",
   ],
   credits: { times: "Timetable and fares", map: "Map, stations, track and places", typeface: "Typeface" },
 }
