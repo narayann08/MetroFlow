@@ -8,18 +8,19 @@ import type { ReactNode } from "react"
 import { Rail } from "@/components/metro/line-mark"
 import { trackColors } from "@/components/metro/trip-trains"
 import { useText } from "@/hooks/use-text"
-import { clock } from "@/lib/format"
+import { clock, minutesUntil } from "@/lib/format"
 import type { MetroLeg, MetroTrip } from "@/lib/metro-trip"
 import type { Station } from "@/lib/metro/metroData"
 import { cn } from "@/lib/utils"
 
-/** What to do at a station, and its name under it. */
-function At({ what, station }: { what: string; station: Station }) {
+/** What to do at a station, its name under it, and at a change how long until the next train. */
+function At({ what, station, wait }: { what: string; station: Station; wait?: string }) {
   const text = useText()
   return (
     <p>
       <span className="block text-sm leading-5 text-soft">{what}</span>
       <span className="text-[17px] font-semibold">{text.name(station)}</span>
+      {wait && <span className="readout block">{wait}</span>}
     </p>
   )
 }
@@ -75,7 +76,7 @@ export function MetroSteps({ trip, from, to }: { trip: MetroTrip; from: Station;
       {
         time: leg.times.at(-1),
         isAbout,
-        what: next ? <At what={text.changeAtStep} station={leg.stops.at(-1)!} /> : <At what={text.getOffAt} station={to} />,
+        what: next ? <At what={text.changeAtStep} station={leg.stops.at(-1)!} wait={text.nextTrain(text.inMinutes(minutesUntil(next.departs, leg.times.at(-1)!), isAbout))} /> : <At what={text.getOffAt} station={to} />,
         above: colors.at(-1)!,
         below: next ? trackColors(next).slice(0, 1) : null,
       },

@@ -16,7 +16,7 @@ import { trainsAt } from "@/lib/metro-trains"
 import { lineStations } from "@/lib/metro/segmentTimings"
 import type { Text } from "@/lib/words"
 
-/** The first train from either end of a line that has none now. */
+/** The next first train from either end of a line: later today, or tomorrow's when today's last one has left both ends. */
 function firstTrain(line: LineId, date: string, time: string): { time: string; isTomorrow: boolean } | null {
   const ids = lineStations[line]
   const rows = [ids[0], ids[ids.length - 1]].flatMap((id) => stationBoard(id, date, time)).filter((row) => row.line === line)
@@ -35,11 +35,13 @@ function whyNone(line: LineId, date: string, time: string, text: Text): string {
 }
 
 function figuresOf(line: LineNow, date: string, time: string, text: Text): Omit<LineFigures, "trains"> {
-  const isRunning = line.every !== null || line.trains > 0
+  // GMRC's frequency counts until the last train has arrived, but nobody can wait for another one by then
+  const isOver = firstTrain(line.line, date, time)?.isTomorrow ?? false
+  const isRunning = line.trains > 0 || (line.every !== null && !isOver)
   return {
-    often: line.every ? text.every(line.every.every, line.every.isAverage) : text.noTrainsNow,
+    often: !isRunning ? text.noTrainsNow : isOver || !line.every ? text.lastOnWay(line.trains) : text.every(line.every.every, line.every.isAverage),
     running: isRunning ? text.trains(line.trains) : null,
-    whyNone: isRunning ? null : whyNone(line.line, date, time, text),
+    whyNone: isRunning && !isOver ? null : whyNone(line.line, date, time, text),
   }
 }
 
