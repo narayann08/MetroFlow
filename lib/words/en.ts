@@ -376,7 +376,7 @@ export const en: Words = {
 
   onTrain: "I'm on a train now",
   whichTrain: "Which one are you on? The sign in the train says where it ends.",
-  noTrainHere: "Your phone isn't beside a metro line, or no train should be there now.",
+  noTrainHere: "Your phone isn't beside a metro line, or by the timetable no train is there now.",
   onThisTrain: "I'm on this train",
   onThisTrainHint: "Your phone then measures how late the train really is. Your position stays on your phone.",
   stopMeasuring: "Stop measuring",
