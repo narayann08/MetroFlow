@@ -22,7 +22,8 @@ SOFTWARE.
 
 ---
 
-The files in lib/metro have their own MIT licence, in lib/metro/LICENSE.
+lib/metro, lib/metro-crowd.ts, lib/parking.ts and lib/places.generated.json
+have their own MIT licence, in lib/metro/LICENSE.
 
 The station positions and the shapes of the tracks come from OpenStreetMap
 (© OpenStreetMap contributors, Open Database License). Timetables and fares

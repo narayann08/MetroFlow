@@ -187,4 +187,4 @@ To put it online, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## License
 
-The source code is under the [MIT License](LICENSE). That does not cover other people's data: the track and the places are under the ODbL.
+The source code is under the [MIT License](LICENSE), with a separate [MIT notice](lib/metro/LICENSE) for `lib/metro/` and the lists of places and parking. That does not cover other people's data: the track and the places are under the ODbL.
