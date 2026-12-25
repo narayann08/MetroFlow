@@ -4,7 +4,7 @@
  * global-error.tsx: last-resort error boundary if the root layout itself fails.
  */
 
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError() {
   return (
     <html lang="en">
       <body style={{ fontFamily: "system-ui, sans-serif", background: "#edf2f1", color: "#0f2f38", margin: 0, padding: "48px 24px" }}>
@@ -15,11 +15,11 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           </p>
           <button
             type="button"
-            onClick={reset}
+            onClick={() => window.location.reload()}
             style={{
               height: 40,
               padding: "0 16px",
-              borderRadius: 5,
+              borderRadius: 6,
               border: "none",
               background: "#0f2f38",
               color: "#ffffff",

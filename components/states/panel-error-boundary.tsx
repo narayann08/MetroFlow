@@ -9,7 +9,9 @@ import { CircleAlert, RotateCw } from "lucide-react"
 import { Component, type ReactNode } from "react"
 
 interface Props {
-  title?: string
+  title: string
+  text: string
+  tryAgain: string
   children: ReactNode
 }
 
@@ -24,24 +26,19 @@ export class PanelErrorBoundary extends Component<Props, State> {
     return { hasError: true }
   }
 
-  componentDidCatch() {
-    // Kept quiet in production consoles; the fallback UI lets the visitor retry.
-  }
-
   render() {
     if (!this.state.hasError) return this.props.children
     return (
       <div role="alert" className="flex h-full min-h-48 flex-col items-start justify-center gap-3 bg-muted p-6">
         <div className="flex items-center gap-2 font-semibold text-foreground">
           <CircleAlert className="text-warning" aria-hidden />
-          <span>{this.props.title ?? "This view could not load"}</span>
+          <span>{this.props.title}</span>
         </div>
-        <p className="max-w-sm text-sm leading-6 text-soft">
-          Something unexpected happened in your browser. The rest of the page still works, or you can try loading this view again.
-        </p>
-        <button type="button" className="btn btn-secondary" onClick={() => this.setState({ hasError: false })}>
+        <p className="max-w-sm text-base text-soft">{this.props.text}</p>
+        {/* a file that failed to load stays failed until the page is loaded anew. The address holds what it shows. */}
+        <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
           <RotateCw aria-hidden />
-          Try again
+          {this.props.tryAgain}
         </button>
       </div>
     )

@@ -6,7 +6,7 @@
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import { FIRST_PAINT_SCRIPT } from "@/lib/first-paint"
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/site"
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site"
 import "./globals.css"
 
 // Anek, drawn in India for Gujarati and Latin letters together, so both names of a station look
@@ -22,16 +22,17 @@ const anekGujarati = localFont({
   src: "./fonts/anek-gujarati-500.woff2",
   weight: "100 900",
   variable: "--font-anek-gujarati",
-  declarations: [{ prop: "unicode-range", value: "U+0951-0952, U+0964-0965, U+0A80-0AFF, U+200C-200D, U+20B9, U+25CC" }],
+  declarations: [{ prop: "unicode-range", value: "U+0A80-0AFF, U+200C-200D, U+20B9, U+25CC" }],
   adjustFontFallback: false,
 })
 
+/** The title is in the pages themselves (metro-view.tsx, message-page.tsx), because it changes with what they show. */
 export const metadata: Metadata = {
-  title: { default: SITE_TITLE, template: `%s | ${SITE_NAME}` },
+  metadataBase: new URL(SITE_URL), // for the picture of a shared link (opengraph-image.png)
   description: SITE_DESCRIPTION,
   keywords: ["Ahmedabad metro", "Gandhinagar metro", "metro timetable", "metro fare", "metro map", "GMRC"],
   openGraph: { type: "website", locale: "en_IN", siteName: SITE_NAME, title: SITE_TITLE, description: SITE_DESCRIPTION },
-  twitter: { card: "summary", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
 }
 
 export const viewport: Viewport = {
@@ -47,12 +48,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${anek.variable} ${anekGujarati.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh bg-card font-sans text-base text-foreground antialiased">
         <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_SCRIPT }} />
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[1300] focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-[var(--shadow-float)]"
-        >
-          Skip to content
-        </a>
         {children}
       </body>
     </html>

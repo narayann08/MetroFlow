@@ -22,7 +22,8 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 async function keep(files) {
   const page = await fetch(PAGE, { cache: "no-cache" })
   if (!page.ok) return
-  const scripts = (await page.clone().text()).match(/\/_next\/static\/chunks\/[^"'\\\s]+\.js/g) ?? []
+  const html = (await page.clone().text()).replace(/<script[^>]*nomodule[^>]*>/gi, "") // for old browsers, and not among the files
+  const scripts = html.match(/\/_next\/static\/chunks\/[^"'\\\s]+\.js/g) ?? []
   if (!scripts.every((script) => files.some((file) => file.includes(script)))) return
   const cache = await caches.open(CACHE)
   const missing = await Promise.all(files.map(async (file) => ((await cache.match(file)) ? null : file)))
@@ -36,9 +37,12 @@ self.addEventListener("message", (event) => {
   if (Array.isArray(event.data?.keep)) event.waitUntil(keep(event.data.keep).catch(() => {})) // no internet: the next visit
 })
 
+/** From the copy. Undefined when there is none, or when the device can't read what it has kept. */
+const kept = (request) => caches.match(request).catch(() => undefined)
+
 /** The page from the network, or its copy when that fails or takes too long. */
 async function openPage(request) {
-  const copy = await caches.match(PAGE)
+  const copy = await kept(PAGE)
   if (!copy) return fetch(request)
   const tooLong = new Promise((resolve) => setTimeout(() => resolve(copy), PATIENCE_MS))
   return Promise.race([fetch(request).catch(() => copy), tooLong])
@@ -50,5 +54,5 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || origin !== self.location.origin) return
   if (request.mode === "navigate" && pathname === PAGE) event.respondWith(openPage(request))
   // a file under this address never changes: a new version gets a new name
-  else if (pathname.startsWith("/_next/static/")) event.respondWith(caches.match(request).then((copy) => copy ?? fetch(request)))
+  else if (pathname.startsWith("/_next/static/")) event.respondWith(kept(request).then((copy) => copy ?? fetch(request)))
 })

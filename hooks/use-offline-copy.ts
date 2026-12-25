@@ -8,7 +8,7 @@ import { useEffect, useSyncExternalStore } from "react"
 
 /** Everything of our own that this page is made of: its scripts and styles, and the letters it has loaded. */
 function ownFiles(): string[] {
-  const scripts = [...document.scripts].map((script) => script.src)
+  const scripts = [...document.scripts].filter((script) => !script.noModule).map((script) => script.src) // those are for browsers that can't keep a copy
   const styles = [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].map((link) => link.href)
   const loaded = performance.getEntriesByType("resource").map((entry) => entry.name)
   return [...new Set([...scripts, ...styles, ...loaded].filter((address) => address.startsWith(`${window.location.origin}/_next/static/`)))]
