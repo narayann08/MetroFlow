@@ -35,6 +35,14 @@ test("a text with something to fill in uses all of it, in every language", () =>
   }
 })
 
+test("how late a measured train is", () => {
+  expect([-2, 0, 1].map(en.late)).toEqual(["2\u00a0min ahead of the timetable", "On time", "1\u00a0min behind the timetable"])
+  for (const text of all) {
+    expect(new Set([-3, 0, 3].map(text.late)).size, text.language).toBe(3)
+    expect(text.lateMessage("AAA", "BBB", text.late(3))).toMatch(/AAA.*BBB.*3/)
+  }
+})
+
 test("Blue Line times say about in every language", () => {
   expect(en.said("14:42", true)).toBe("about\u00a02:42\u00a0pm")
   expect(en.said("14:42", false)).toBe("2:42\u00a0pm")

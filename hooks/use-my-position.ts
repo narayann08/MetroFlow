@@ -18,7 +18,8 @@ export interface Position {
 /** What came of asking: `found` is what `onFound` made of the position. */
 type Answer<T> = { kind: "found"; found: T; isRough: boolean } | { kind: "problem"; problem: "unsupported" | "denied" | "failed" }
 
-export function useMyPosition<T>(onFound: (here: Position) => T) {
+/** `isExact`: for the place on a track, which has to be of this moment and as exact as the device can. */
+export function useMyPosition<T>(onFound: (here: Position) => T, { isExact = false } = {}) {
   const [isAsking, setIsAsking] = useState(false)
   const [answer, setAnswer] = useState<Answer<T> | null>(null)
   /** Counts the presses: an answer that comes after the visitor moved on must change nothing. */
@@ -49,7 +50,7 @@ export function useMyPosition<T>(onFound: (here: Position) => T) {
       ({ coords }) =>
         finish(() => ({ kind: "found", found: useIt.current({ lat: coords.latitude, lon: coords.longitude }), isRough: coords.accuracy > ROUGH_METRES })),
       (error) => finish(() => ({ kind: "problem", problem: error.code === error.PERMISSION_DENIED ? "denied" : "failed" })),
-      { timeout: WAIT_MS, maximumAge: RECENT_MS },
+      { timeout: WAIT_MS, maximumAge: isExact ? 0 : RECENT_MS, enableHighAccuracy: isExact },
     )
   }
 

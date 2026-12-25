@@ -2,7 +2,7 @@
 
 /**
  * metro-map-trains.tsx: the trains on the metro map. Every second each one is put where the
- * timetable has it, and CSS slides it there, so nothing is redrawn in between. React never
+ * timetable has it, or where a phone in it says it is, and CSS slides it there, so nothing is redrawn in between. React never
  * hears about a step: the markers are moved directly.
  *
  * Trains let the pointer through, so a train standing at a station never blocks it. Which
@@ -52,6 +52,8 @@ export interface TripPart {
 interface Chosen {
   tripParts: TripPart[]
   trainId: string | null
+  /** Measured by a phone in the chosen train. */
+  late: { trainId: string; seconds: number } | null
   coming: ComingTrain[]
   text: Text
 }
@@ -67,12 +69,12 @@ function isOnTrip(train: MetroTrain, parts: TripPart[]): boolean {
 }
 
 /** "Red Line towards APMC" and "Paldi in 1 min". */
-export function describeTrain({ id, line, towards, isStopped, nextStop }: MetroTrain, text: Text): [string, string] {
+export function describeTrain({ id, line, towards, isStopped, nextStop }: MetroTrain, text: Text, secondsLate = 0): [string, string] {
   const name = text.ride(text.lines[line], text.ends(towards))
   const stop = text.ends(nextStop)
   if (isStopped) return [name, text.at(stop)]
   const moment = new Date()
-  const run = trainRun(id, moment)
+  const run = trainRun(id, moment, secondsLate)
   const minutes = run ? minutesUntil(run.stops[run.at].time, timeIst(moment)) : 0
   return [name, `${stop} ${minutes > 0 ? text.inMinutes(minutes, false) : text.underAMinute}`]
 }
@@ -103,7 +105,7 @@ function setText(node: Element | null, text: string) {
 }
 
 /** The ring and the label of the chosen train, the minutes on the ones that are coming, and the fading on a trip. */
-function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, coming, text }: Chosen) {
+function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, late, coming, text }: Chosen) {
   const element = entry.marker.getElement()
   if (!element) return
   const { train, turn } = entry
@@ -116,7 +118,7 @@ function dress(map: L.Map, entry: TrainMarker, { tripParts, trainId, coming, tex
   const minutes = arrival ? minutesUntil(arrival.time, timeIst()) : 0
   const [tag, label] = [element.querySelector("b"), element.querySelector("span")]
   setText(tag, arrival ? (minutes > 0 ? text.minutes(minutes) : text.now) : "")
-  const [name, next] = isChosen ? describeTrain(train, text) : ["", ""]
+  const [name, next] = isChosen ? describeTrain(train, text, late?.seconds) : ["", ""]
   setText(label && label.firstElementChild, name)
   setText(label && label.lastElementChild, next)
   if (!label || (!isChosen && !arrival)) return
@@ -182,6 +184,7 @@ export function MetroTrains({
   trainsRef,
   tripParts,
   trainId,
+  late,
   coming,
   onCount,
 }: Omit<Chosen, "text"> & {
@@ -196,7 +199,7 @@ export function MetroTrains({
   const isTabOpen = useSyncExternalStore(watchTab, () => !document.hidden)
   const isRunning = isOnScreen && isTabOpen
   const isZooming = useRef(false)
-  const chosen = useRef<Chosen>({ tripParts, trainId, coming, text })
+  const chosen = useRef<Chosen>({ tripParts, trainId, late, coming, text })
 
   // above the stations, below the labels
   useEffect(() => {
@@ -226,10 +229,10 @@ export function MetroTrains({
 
   // a new choice shows at once, without a stop in the slide
   useEffect(() => {
-    chosen.current = { tripParts, trainId, coming, text }
+    chosen.current = { tripParts, trainId, late, coming, text }
     trainsRef.current.forEach((entry) => dress(map, entry, chosen.current))
     placeTags(map, trainsRef.current, coming)
-  }, [map, trainsRef, tripParts, trainId, coming, text])
+  }, [map, trainsRef, tripParts, trainId, late, coming, text])
 
   useEffect(() => {
     const pane = map.getPane(PANE)
@@ -241,7 +244,7 @@ export function MetroTrains({
       if (isZooming.current) return // Leaflet is moving the markers itself
       pane.toggleAttribute("data-sliding", isSliding)
       const now = new Set<string>()
-      for (const train of trainsAt(new Date())) {
+      for (const train of trainsAt(new Date(), chosen.current.late)) {
         now.add(train.id)
         let entry = trains.get(train.id)
         if (!entry) {

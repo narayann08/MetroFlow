@@ -407,6 +407,7 @@ export default function MetroMapInner({
   here,
   place,
   trainId = null,
+  late,
   onSelectTrain = NOTHING,
   coming = NONE_COMING,
 }: MetroMapProps) {
@@ -465,7 +466,7 @@ export default function MetroMapInner({
         <Framing trip={trip} selectedId={selectedId} place={place} resetToken={resetToken} onMovedChange={setIsMoved} />
         <ZoomWatcher onZoom={setZoom} />
         <Stations zoom={zoom} trip={trip} spots={spots} selectedId={selectedId} onSelect={onSelect} />
-        <MetroTrains trainsRef={trainsRef} tripParts={parts} trainId={trainId} coming={coming} onCount={setTrainCount} />
+        <MetroTrains trainsRef={trainsRef} tripParts={parts} trainId={trainId} late={late} coming={coming} onCount={setTrainCount} />
         <FollowTrain trainsRef={trainsRef} trainId={trainId} />
         <TrainLabel trainsRef={trainsRef} trainId={trainId} />
         <Taps trainsRef={trainsRef} onSelect={onSelect} onSelectTrain={onSelectTrain} />

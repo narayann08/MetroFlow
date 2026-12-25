@@ -24,6 +24,15 @@ export interface When {
   time: string
 }
 
+/** How late a train was when a phone in it measured that (lib/metro-measure.ts), for whoever gets the link. */
+export interface SharedLate {
+  /** Less than 0 when it is early. */
+  minutes: number
+  /** "2027-01-20" and "18:12" */
+  date: string
+  time: string
+}
+
 /** Station ids, or null for what isn't chosen. */
 export interface MetroLink {
   view: View
@@ -33,6 +42,7 @@ export interface MetroLink {
   when: When | null
   /** The train that is followed on the map, by its id in the timetable. */
   train: string | null
+  late: SharedLate | null
   topic: Topic | null
 }
 
@@ -41,6 +51,15 @@ function readWhen(params: URLSearchParams): When | null {
   const found = params.get(kind)?.match(/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):([0-5]\d)$/)
   if (!found || Number.isNaN(Date.parse(found[1]))) return null
   return { kind, date: found[1], time: `${found[2]}:${found[3]}` }
+}
+
+/** No phone measures more than this (lib/metro-measure.ts). */
+const MOST_MINUTES = 20
+
+function readLate(params: URLSearchParams): SharedLate | null {
+  const minutes = params.get("late")?.match(/^-?\d{1,2}$/)
+  const seen = params.get("seen")?.match(/^(\d{4}-\d\d-\d\d)T((?:[01]\d|2[0-3]):[0-5]\d)$/)
+  return params.has("train") && minutes && seen && Math.abs(Number(minutes[0])) <= MOST_MINUTES ? { minutes: Number(minutes[0]), date: seen[1], time: seen[2] } : null
 }
 
 export function readMetroLink(search: string): MetroLink {
@@ -60,12 +79,13 @@ export function readMetroLink(search: string): MetroLink {
     to: isSame ? null : to,
     when: readWhen(params),
     train: params.get("train"),
+    late: readLate(params),
     topic,
   }
 }
 
 /** "/?from=thaltej&to=paldi", or "/" when nothing is chosen. */
-export function metroPath({ view, station, from, to, when, train, topic }: Partial<MetroLink>): string {
+export function metroPath({ view, station, from, to, when, train, late, topic }: Partial<MetroLink>): string {
   const params = new URLSearchParams()
   if (topic) params.set("guide", topic)
   else if (view && view !== "trains" && !from && !to) params.set("view", view) // the rest says it by itself
@@ -74,6 +94,10 @@ export function metroPath({ view, station, from, to, when, train, topic }: Parti
   if (to) params.set("to", to)
   if (when) params.set(when.kind, `${when.date}T${when.time}`)
   if (train) params.set("train", train)
+  if (train && late) {
+    params.set("late", String(late.minutes))
+    params.set("seen", `${late.date}T${late.time}`)
+  }
   const query = params.toString().replaceAll("%3A", ":") // allowed as it is, and easier to read
   return query ? `/?${query}` : "/"
 }

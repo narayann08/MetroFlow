@@ -14,6 +14,7 @@ import { MetroFrame } from "@/components/metro/metro-frame"
 import { MetroMap } from "@/components/metro/metro-map"
 import { NearestStation } from "@/components/metro/nearest-station"
 import { HolidayNote } from "@/components/metro/notes"
+import { FindMyTrain } from "@/components/metro/on-train"
 import { RecentStations, RecentTrips } from "@/components/metro/recent"
 import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
 import { TripFields, type TripEnds, WhenFields } from "@/components/metro/trip-fields"
@@ -27,8 +28,10 @@ import { useIsOffline, useOfflineCopy } from "@/hooks/use-offline-copy"
 import { useRecentStations, useRecentTrips } from "@/hooks/use-recent"
 import { useText } from "@/hooks/use-text"
 import { useTodayIst } from "@/hooks/use-today-ist"
+import { minutesUntil } from "@/lib/format"
 import { publicHoliday } from "@/lib/holidays"
 import { readMetroLink, type Topic, type View, type When } from "@/lib/metro-link"
+import type { Late } from "@/lib/metro-measure"
 import type { MetroTrip } from "@/lib/metro-trip"
 import { stations } from "@/lib/metro/metroData"
 import { SITE_NAME, SITE_TITLE } from "@/lib/site"
@@ -59,6 +62,8 @@ function AnswerLoading() {
 
 const stationOf = (id: string | null) => (id ? stations[id] : null)
 const NO_TRAINS = new Set<string>()
+/** For how many minutes a link still says how late its train is. */
+const LATE_HOLDS = 60
 
 export function MetroView() {
   const text = useText()
@@ -86,6 +91,17 @@ export function MetroView() {
   const [focusOn, setFocusOn] = useState<"from" | "to" | null>(null)
   /** One of the next trains, chosen by when it leaves. It counts until another trip is asked for. */
   const [chosen, setChosen] = useState<{ trip: string; departs: string } | null>(null)
+
+  /** The train the visitor says they are on. */
+  const [riding, setRiding] = useState<string | null>(null)
+  const [measured, setMeasured] = useState<Late | null>(null)
+  const { late: sent } = link
+  const isRecent = sent !== null && now !== null && sent.date === today && minutesUntil(now, sent.time) <= LATE_HOLDS
+  /** How late the open train is: by this phone, or by the one of whoever sent the link. */
+  const late = useMemo((): Late | null => {
+    if (measured?.trainId === train) return measured
+    return train && sent && isRecent ? { trainId: train, seconds: sent.minutes * 60, seen: sent.time, isOwn: false } : null
+  }, [measured, train, sent, isRecent])
 
   const tripName = [link.from, link.to, when?.kind, when?.date, when?.time].join()
   const trip = useMemo((): MetroTrip | null => {
@@ -133,17 +149,18 @@ export function MetroView() {
     delete document.documentElement.dataset.linked
   }, [])
 
-  function openTrain(id: string) {
+  function openTrain(id: string, isRiding = false) {
     if (id === train) return showAnswer()
     if (!train) remember()
+    setRiding(isRiding ? id : null)
     plan("answer", true)
-    open({ ...link, train: id })
+    open({ ...link, train: id, late: null })
   }
 
   /** Back to the station or the trip, just as it was left. */
   function closeTrain() {
     plan("back", true)
-    open({ ...link, train: null })
+    open({ ...link, train: null, late: null })
   }
 
   function openStation(id: string | null, takesFocus = false) {
@@ -238,6 +255,7 @@ export function MetroView() {
         <div className="metro-start space-y-5">
           {recentStations.length > 0 ? <RecentStations recent={recentStations} onStation={leadTo} /> : <p className="text-[15px] leading-6 text-soft">{text.startHint}</p>}
           {times && today && now && <times.CommuteGlance date={today} time={now} onTrip={openTrip} />}
+          <FindMyTrain trainsHere={times && times.trainsHere} onTrain={(id) => openTrain(id, true)} />
           {times && today && now ? <times.LinesNow date={today} time={now} onStation={pickStation} onTrain={openTrain} /> : <LinesList figures={null} />}
         </div>
       )
@@ -294,6 +312,7 @@ export function MetroView() {
           here={here}
           place={mark}
           trainId={train}
+          late={late}
           onSelectTrain={openTrain}
           coming={coming}
         />
@@ -308,7 +327,7 @@ export function MetroView() {
         {view === "trip" && (hasTrip ? text.fareOfTrip(text.name(from), text.name(to)) : tripHint)}
       </p>
       <div ref={content} className="@container space-y-4">
-        {times && train && <times.TrainPanel key={train} trainId={train} backLabel={backLabel} onBack={closeTrain} onStation={leadTo} />}
+        {times && train && <times.TrainPanel key={train} trainId={train} late={late} onLate={setMeasured} isRiding={riding === train} backLabel={backLabel} onBack={closeTrain} onStation={leadTo} />}
         {/* hidden, not gone: on the way back it is as it was */}
         <div hidden={train !== null} className="space-y-4">
           {view === "trains" && (

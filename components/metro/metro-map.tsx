@@ -23,6 +23,8 @@ export interface MetroMapProps {
   place: { lat: number; lon: number; name: string } | null
   /** The train the page is showing. */
   trainId: string | null
+  /** How late that train is, when a phone in it has measured that. */
+  late: { trainId: string; seconds: number } | null
   onSelectTrain: (trainId: string) => void
   /** The next train to the chosen station from each side: they stand out, with the minutes until they are there. */
   coming: ComingTrain[]

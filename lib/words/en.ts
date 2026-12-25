@@ -148,6 +148,23 @@ export interface Words {
   placedByTimetable: string
   earlierStops: (count: number, isShown: boolean) => string
 
+  // riding in a train, which the phone then measures
+  onTrain: string
+  whichTrain: string
+  noTrainHere: string
+  onThisTrain: string
+  onThisTrainHint: string
+  stopMeasuring: string
+  /** Less than 0 when it is early. */
+  late: (minutes: number) => string
+  measuredHere: (time: string) => string
+  measuredThere: (time: string) => string
+  weakPosition: string
+  /** In the next tunnel, after it was measured once. */
+  goesOn: string
+  notThisTrain: string
+  lateMessage: (line: string, ends: string, late: string) => string
+
   // the commute
   commuteTitle: string
   commuteIntro: string
@@ -334,6 +351,20 @@ export const en: Words = {
   placedByTimetable: "Placed by the timetable. The real train can be early or late.",
   earlierStops: (count, isShown) => `${isShown ? "Hide" : "Show"} ${count} earlier stops`,
 
+  onTrain: "I'm on a train now",
+  whichTrain: "Which one are you on? The sign in the train says where it ends.",
+  noTrainHere: "Your phone isn't beside a metro line, or no train should be there now.",
+  onThisTrain: "I'm on this train",
+  onThisTrainHint: "Your phone then measures how late the train really is. Your position stays on your phone.",
+  stopMeasuring: "Stop measuring",
+  late: (minutes) => (minutes === 0 ? "On time" : `${Math.abs(minutes)}\u00a0min ${minutes > 0 ? "behind" : "ahead of"} the timetable`),
+  measuredHere: (time) => `Measured by your phone at ${time}. The times below go by that.`,
+  measuredThere: (time) => `Measured at ${time} by the phone of someone on this train. The times below go by that.`,
+  weakPosition: "Your phone has no exact position here. In a tunnel, wait until the train is above ground.",
+  goesOn: "No exact position right now, as in a tunnel. It goes on from the last measurement.",
+  notThisTrain: "This train can't be where your phone is. Are you on another one?",
+  lateMessage: (line, ends, late) => `I am on this train: ${line} towards ${ends}. Measured on the way: ${late}. Where it is:`,
+
   commuteTitle: "Your daily trip",
   commuteIntro: "Save the two stations you travel between every day. Their next trains are then here as soon as you open the page.",
   home: "Home",
@@ -410,6 +441,7 @@ export const en: Words = {
   aboutText: [
     "MetroFlow is a personal project, and it can be wrong. Before a trip that matters, check the times at the station.",
     "No train here is live: GMRC publishes no positions, so trains are placed by the timetable.",
+    "On a train you can press \"I'm on this train\". Your phone then measures how late that one really is, and it moves on the map to where it is. If you send it to someone, the link holds the minutes, not your position.",
     "GMRC prints exact times only for trains to and from Gandhinagar and GIFT City. Other Red Line trains can be a minute or two off. For the Blue Line it prints only how often trains run, so our times there are worked out from that and say \"about\".",
     "How full a train is, is a guess from the hour and the line. Nobody counts.",
     "There are no accounts. Your language, card, daily trip, last searches and recent trips are kept on this device only, and your position is never sent or kept.",

@@ -1,19 +1,23 @@
 /**
  * train-panel.tsx: one train of the map from its first stop to its last: where it is, its next
- * stop, and the time at each. It follows the timetable by itself until the train is at its end.
+ * stop, and the time at each. It follows the timetable by itself until the train is at its end, or
+ * goes by what a phone in the train has measured.
  */
 
 import { ArrowLeft, ChevronDown } from "lucide-react"
 import { useEffect, useState, type CSSProperties } from "react"
 import { lineBetween, Rail } from "@/components/metro/line-mark"
 import { countdown } from "@/components/metro/notes"
+import { minutesLate, Ride } from "@/components/metro/on-train"
 import { BOARD, boardStyle } from "@/components/metro/station-sign"
 import { TrainPicture } from "@/components/metro/train-picture"
 import { ShareLink } from "@/components/ui/share-link"
+import { useRide } from "@/hooks/use-ride"
 import { useText } from "@/hooks/use-text"
 import { timeIst, todayIst } from "@/lib/dates"
 import { clock } from "@/lib/format"
 import { LINES } from "@/lib/metro-lines"
+import type { Late } from "@/lib/metro-measure"
 import { metroPath } from "@/lib/metro-link"
 import { linesNow } from "@/lib/metro-now"
 import { placeInRun, trainRun, type TrainRun } from "@/lib/metro-run"
@@ -31,15 +35,15 @@ interface Seen {
 }
 
 /** Once a train has reached its end it is off the timetable, but its stops stay on screen. */
-function look(trainId: string, before: Seen | null): Seen {
+function look(trainId: string, late: number, before: Seen | null): Seen {
   const moment = new Date()
-  const run = trainRun(trainId, moment)
+  const run = trainRun(trainId, moment, late)
   const isAtEnd = run !== null && run.train.isStopped && run.at === run.stops.length - 1
   return { run: run ?? before?.run ?? null, isOver: run === null || isAtEnd, moment }
 }
 
 /** Where the train is, in words and drawn: on the way from the stop at the left to the one at the right. */
-function WhereNow({ run, now, isBlue }: { run: TrainRun; now: string; isBlue: boolean }) {
+function WhereNow({ run, now, isBlue, late }: { run: TrainRun; now: string; isBlue: boolean; late: Late | null }) {
   const text = useText()
   const { train, stops, at } = run
   const isAtStop = train.isStopped || at === 0
@@ -50,6 +54,7 @@ function WhereNow({ run, now, isBlue }: { run: TrainRun; now: string; isBlue: bo
     <div className="readout mt-1" data-first>
       <p className="sign text-[26px] leading-8 text-balance">{isAtStop ? text.at(lastName) : text.between(lastName, nextName)}</p>
       <p className="mt-1 text-[16px] leading-6">{text.nextStop(nextName, countdown(next.time, now, isBlue, text) ?? text.said(next.time, isBlue))}</p>
+      {late && <p className="text-[16px] leading-6 font-semibold">{text.late(minutesLate(late))}</p>}
       <div className="mt-4" aria-hidden>
         <div className="relative h-7" style={{ marginRight: PICTURE_WIDTH }}>
           <div className="ride" style={{ transform: `translateX(${way * 100}%)` }}>
@@ -132,19 +137,26 @@ const NO_LINE = { "--board": "var(--ink)", backgroundColor: "var(--ink)", color:
 
 interface TrainPanelProps {
   trainId: string
+  /** How late a phone in the train has measured it to be: this one, or the one of whoever sent the link. */
+  late: Late | null
+  onLate: (late: Late | null) => void
+  /** The visitor has said already that they are on this train. */
+  isRiding: boolean
   /** "Back to Paldi": what the panel showed before. */
   backLabel: string
   onBack: () => void
   onStation: (stationId: string) => void
 }
 
-export function TrainPanel({ trainId, backLabel, onBack, onStation }: TrainPanelProps) {
+export function TrainPanel({ trainId, late, onLate, isRiding, backLabel, onBack, onStation }: TrainPanelProps) {
   const text = useText()
-  const [{ run, isOver, moment }, setSeen] = useState(() => look(trainId, null))
+  const ride = useRide(trainId, isRiding, onLate)
+  const seconds = late?.seconds ?? 0
+  const [{ run, isOver, moment }, setSeen] = useState(() => look(trainId, seconds, null))
   useEffect(() => {
-    const timer = setInterval(() => setSeen((before) => look(trainId, before)), CHECK_MS)
+    const timer = setInterval(() => setSeen((before) => look(trainId, seconds, before)), CHECK_MS)
     return () => clearInterval(timer)
-  }, [trainId])
+  }, [trainId, seconds])
 
   const isBlue = run?.train.line === "blue"
   const now = timeIst(moment)
@@ -162,7 +174,7 @@ export function TrainPanel({ trainId, backLabel, onBack, onStation }: TrainPanel
           {title}
         </h2>
         {run && !isOver ? (
-          <WhereNow run={run} now={now} isBlue={isBlue} />
+          <WhereNow run={run} now={now} isBlue={isBlue} late={late} />
         ) : (
           <p data-first className="sign mt-1 text-[26px] leading-8">
             {end ? text.reachedEnd(end) : text.notRunning}
@@ -170,10 +182,11 @@ export function TrainPanel({ trainId, backLabel, onBack, onStation }: TrainPanel
         )}
         {every && <p className="readout mt-2 text-[15px] leading-6">{text.capital(text.every(every))}</p>}
       </div>
-      <p className="mt-4 text-[15px] leading-[22px] text-soft">
-        {text.placedByTimetable}
-        {isBlue && ` ${text.approximate}`}
-      </p>
+      {run && !isOver && (
+        <div className="mt-4">
+          <Ride status={ride.status} late={late} isBlue={isBlue} onStart={ride.start} onStop={ride.stop} />
+        </div>
+      )}
       {run && (
         <div className="mt-4">
           <Stops run={run} isOver={isOver} onStation={onStation} />
@@ -181,7 +194,11 @@ export function TrainPanel({ trainId, backLabel, onBack, onStation }: TrainPanel
       )}
       {run && !isOver && (
         <div className="mt-5">
-          <ShareLink path={metroPath({ train: trainId })} thing={text.thisTrain} message={text.trainMessage(text.lines[run.train.line], end!)} />
+          <ShareLink
+            path={metroPath({ train: trainId, late: late && { minutes: minutesLate(late), date: todayIst(moment), time: late.seen } })}
+            thing={text.thisTrain}
+            message={late ? text.lateMessage(text.lines[run.train.line], end!, text.late(minutesLate(late))) : text.trainMessage(text.lines[run.train.line], end!)}
+          />
         </div>
       )}
     </section>

@@ -6,7 +6,7 @@ import { expect, test } from "vitest"
 import { metroPath, readMetroLink, TOPICS, VIEWS } from "../../lib/metro-link"
 import { stations } from "../../lib/metro/metroData"
 
-const NOTHING = { view: "trains", station: null, from: null, to: null, when: null, train: null, topic: null }
+const NOTHING = { view: "trains", station: null, from: null, to: null, when: null, train: null, late: null, topic: null }
 
 test("a link opens the station or the trip it names", () => {
   expect(readMetroLink("")).toEqual(NOTHING)
@@ -33,6 +33,17 @@ test("a bad link chooses nothing", () => {
   }
 })
 
+test("a link can say how late its train is, and since when", () => {
+  const late = { minutes: 3, date: "2026-12-26", time: "18:12" }
+  expect(readMetroLink("?train=T1&late=3&seen=2026-12-26T18:12").late).toEqual(late)
+  expect(metroPath({ train: "T1", late })).toBe("/?train=T1&late=3&seen=2026-12-26T18:12")
+  expect(readMetroLink("?train=T1&late=-2&seen=2026-12-26T18:12").late).toEqual({ ...late, minutes: -2 })
+  for (const bad of ["?late=3&seen=2026-12-26T18:12", "?train=T1&late=3", "?train=T1&late=99&seen=2026-12-26T18:12", "?train=T1&late=x&seen=2026-12-26T18:12"]) {
+    expect(readMetroLink(bad).late, bad).toBeNull()
+  }
+  expect(metroPath({ late })).toBe("/")
+})
+
 test("the path for a choice, which reads back as the same choice", () => {
   expect(metroPath({})).toBe("/")
   expect(metroPath(readMetroLink(""))).toBe("/")
@@ -43,7 +54,7 @@ test("the path for a choice, which reads back as the same choice", () => {
     ...Object.keys(stations).map((station) => ({ ...NOTHING, station })),
     ...VIEWS.map((view) => ({ ...NOTHING, view })),
     ...TOPICS.map((topic) => ({ ...NOTHING, view: "guide" as const, topic })),
-    ...[trip, { ...NOTHING, view: "commute" as const, train: "Red Line 1/2" }],
+    ...[trip, { ...NOTHING, view: "commute" as const, train: "Red Line 1/2", late: { minutes: -1, date: "2026-12-26", time: "08:30" } }],
   ]
   for (const link of links) expect(readMetroLink(metroPath(link as Parameters<typeof metroPath>[0]).slice(1))).toEqual(link)
 })
