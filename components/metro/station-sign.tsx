@@ -4,14 +4,11 @@
  */
 
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import type { CSSProperties } from "react"
+import { boardStyle } from "@/components/metro/line-tag"
 import { useText } from "@/hooks/use-text"
-import { LINES, type LineId } from "@/lib/metro-lines"
+import type { LineId } from "@/lib/metro-lines"
 import { type Station, stations } from "@/lib/metro/metroData"
 import { lineStations } from "@/lib/metro/segmentTimings"
-
-/** The colours of a board that belongs to a line. */
-export const boardStyle = (line: LineId) => ({ "--board": LINES[line].color, backgroundColor: LINES[line].color, color: LINES[line].on }) as CSSProperties
 
 /** To the edges of the panel, whose sides have this much room (metro-frame.tsx). */
 export const BOARD = "-mx-4 px-4 sm:-mx-6 sm:px-6 [--side:16px] sm:[--side:24px]"

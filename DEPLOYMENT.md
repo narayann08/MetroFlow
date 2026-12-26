@@ -28,6 +28,18 @@ You can use a subdomain of a domain that already shows something else. The `verc
 2. **Where you bought the domain:** Add that record in the DNS settings. It is a `CNAME`. The host is only the first part (`metroflow`), and the value is what Vercel shows. Vercel sets up `https` by itself once it sees the record.
 3. **Vercel again:** Redeploy, so that `sitemap.xml` and the picture of a shared link have the new address.
 
+## Being found on Google
+
+The site has what a search engine needs: a page for every station, for the timings and for the fares, a description of each, and a `sitemap.xml` with all of them. They are made from the timetable and the fares in `lib/` each time the site is built, so they need no work of their own.
+
+Google finds a new site sooner when it is told about it:
+
+1. Open [Google Search Console](https://search.google.com/search-console) with your Google account, choose Domain and type in the domain.
+2. Google shows a `TXT` record. Add it in the DNS settings where you bought the domain, wait a few minutes and press Verify.
+3. Under Sitemaps, type in the address of the `sitemap.xml` and press Submit.
+
+It then takes from a few days to some weeks until the pages show up. Search Console also says what people typed in when they found them.
+
 ## What doesn't update by itself
 
 | What | When | Where |

@@ -93,6 +93,8 @@ flowchart LR
 
 **The timetable** is part of the website. There is no backend and no database: the page brings all trains along and works everything out by itself. That is also why it still works without internet.
 
+**For search engines** every station has a page of its own, such as [Paldi](https://metroflow.darbar.me/stations/paldi), and there is one for the [timings](https://metroflow.darbar.me/timings) and one for the [fares](https://metroflow.darbar.me/fares). They are made from the same timetable when the site is built, so they can be read without JavaScript.
+
 **The map** asks the same timetable every second between which two stations each train is, and how far it has come. That share of the way is then measured along the real track, so the trains take the curves and stand at the platforms.
 
 **A trip** uses the same trains as the stations do, so the two can't say different things. Only eight trains a day go on to GIFT City. For such a trip it offers only the trains that meet one, and tells you when it is safer to leave earlier.
@@ -157,10 +159,11 @@ All of these run on every push.
 
 ```text
 MetroFlow/
-├── app/                    # the one page, the typeface, icons and error pages
+├── app/                    # the page with the map, the pages of the stations, timings and fares
 ├── components/
 │   ├── metro/              # the map, and the panels for stations, trips and trains
 │   ├── guide/              # fares, first and last trains, changing, parking and tips
+│   ├── info/               # what the pages of the stations, timings and fares are built from
 │   ├── layout/             # header, menu, languages and credits
 │   └── ui/                 # the search field, buttons to choose from, sharing
 ├── hooks/                  # the clock in Ahmedabad, the position, what is saved on the device

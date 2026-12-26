@@ -4,19 +4,15 @@
  * alone says nothing to someone who can't tell red from green.
  */
 
+import { LineTag } from "@/components/metro/line-tag"
 import { useText } from "@/hooks/use-text"
-import { LINES, type LineId } from "@/lib/metro-lines"
+import type { LineId } from "@/lib/metro-lines"
 import type { Station } from "@/lib/metro/metroData"
 import { cn } from "@/lib/utils"
 
 export function LineMark({ line, className }: { line: LineId; className?: string }) {
   const text = useText()
-  const { color, on } = LINES[line]
-  return (
-    <span className={cn("inline-block rounded-sm px-1.5 pt-0.5 leading-[22px] font-semibold whitespace-nowrap [&:lang(hi)]:pt-[3px] [&:lang(hi)]:leading-[21px]", className)} style={{ backgroundColor: color, color: on }}>
-      {text.lines[line]}
-    </span>
-  )
+  return <LineTag line={line} name={text.lines[line]} className={className} />
 }
 
 /** The line between two stops next to each other: they never share more than one. */

@@ -8,9 +8,14 @@ import { MessagePage } from "@/components/layout/message-page"
 export default function NotFound() {
   return (
     <MessagePage title="This page doesn't exist" text="The link may be old or mistyped.">
-      <Link href="/" className="btn btn-primary">
-        Open the metro map
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/" className="btn btn-primary">
+          Open the metro map
+        </Link>
+        <Link href="/stations" className="btn btn-secondary">
+          All stations
+        </Link>
+      </div>
     </MessagePage>
   )
 }

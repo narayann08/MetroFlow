@@ -288,6 +288,14 @@
   .btn-secondary:hover:not(:disabled) {
     background: var(--muted);
   }
+  /* The second button on petrol. */
+  .btn-on-ink {
+    border-color: rgb(255 255 255 / 0.4);
+    color: var(--on-ink);
+  }
+  .btn-on-ink:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
   /* One text field. */
   .field {
     height: 48px;
@@ -639,7 +647,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.band button {
+.band :is(button, a) {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -648,16 +656,16 @@
   font-weight: 500;
   line-height: 17px;
 }
-.band button:first-child {
+.band :is(button, a):first-child {
   margin-left: -6px;
 }
-.band button:last-child {
+.band :is(button, a):last-child {
   margin-right: -6px;
 }
 .band svg {
   margin-top: -3px;
 }
-.band button:hover span {
+.band :is(button, a):hover span {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -667,7 +675,7 @@
   .band {
     gap: 4px;
   }
-  .band button {
+  .band :is(button, a) {
     gap: 0;
     font-size: 14px;
   }
@@ -1172,4 +1180,23 @@
     background: Highlight;
     color: HighlightText;
   }
+}
+
+/* ---- The links at the top of the pages about stations, timings and fares (components/info/info-page.tsx) ---- */
+.info-link {
+  padding: 11px 12px 6px;
+  border-radius: var(--radius-md);
+  color: var(--on-ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+  transition: color 150ms var(--ease-out);
+}
+.info-link:is(:hover, [aria-current]) {
+  color: #ffffff;
+}
+.info-link[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }

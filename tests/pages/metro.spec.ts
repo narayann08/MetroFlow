@@ -455,7 +455,7 @@ test("a trip that is chosen before the timetable has arrived still comes into vi
 test("the last stations and trips are there again with one tap, and can be deleted", async ({ page }) => {
   await prepare(page)
   await page.goto("/")
-  await expect(page).toHaveTitle(/^MetroFlow \| /)
+  await expect(page).toHaveTitle(/^Ahmedabad metro map/)
   await choose(page, "Metro station", "vadaj")
   await expect(page).toHaveTitle("Vadaj | MetroFlow")
   await page.goto("/")

@@ -7,7 +7,7 @@ import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import { Visits } from "@/components/layout/visits"
 import { FIRST_PAINT_SCRIPT } from "@/lib/first-paint"
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site"
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site"
 import "./globals.css"
 
 // Anek, drawn in India for Gujarati and Latin letters together, so both names of a station look
@@ -27,13 +27,10 @@ const anekGujarati = localFont({
   adjustFontFallback: false,
 })
 
-/** The title is in the pages themselves (metro-view.tsx, message-page.tsx), because it changes with what they show. */
+/** Titles, addresses and the words of a shared link are in the pages themselves (pageMetadata in lib/site.ts). */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL), // for the picture of a shared link (opengraph-image.png)
   description: SITE_DESCRIPTION,
-  keywords: ["Ahmedabad metro", "Gandhinagar metro", "metro timetable", "metro fare", "metro map", "GMRC"],
-  openGraph: { type: "website", locale: "en_IN", siteName: SITE_NAME, title: SITE_TITLE, description: SITE_DESCRIPTION },
-  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
 }
 
 export const viewport: Viewport = {

@@ -7,6 +7,7 @@
  * (metro-times.ts) and the map, which are large, are loaded next to each other right after.
  */
 
+import Link from "next/link"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import { MainNav } from "@/components/layout/main-nav"
 import { LinesList } from "@/components/metro/lines-list"
@@ -399,6 +400,20 @@ export function MetroView() {
           <button type="button" className="link" onClick={() => openTopic("about")}>
             {text.allSources}
           </button>
+          {/* these pages are in English only */}
+          {text.language === "en" && (
+            <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 pointer-coarse:gap-y-3">
+              <Link href="/stations" prefetch={false} className="link">
+                All stations
+              </Link>
+              <Link href="/timings" prefetch={false} className="link">
+                Metro timings
+              </Link>
+              <Link href="/fares" prefetch={false} className="link">
+                Metro fares
+              </Link>
+            </span>
+          )}
         </p>
       )}
     </MetroFrame>
