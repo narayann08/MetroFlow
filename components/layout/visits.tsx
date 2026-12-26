@@ -7,7 +7,7 @@
 
 import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next"
 
-/** The address of the page holds the stations that somebody looks up. That is theirs to know, so it is cut off. */
-export const withoutStations = (event: BeforeSendEvent): BeforeSendEvent => ({ ...event, url: event.url.split(/[?#]/)[0] })
+/** The address holds the stations that somebody looks up, after "?" or as "/stations/paldi". That is theirs to know, so it is cut off. */
+export const withoutStations = (event: BeforeSendEvent): BeforeSendEvent => ({ ...event, url: event.url.split(/[?#]/)[0].replace(/\/stations\/.*/, "/stations") })
 
 export const Visits = () => <Analytics beforeSend={withoutStations} />
