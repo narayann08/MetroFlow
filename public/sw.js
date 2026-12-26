@@ -23,7 +23,7 @@ async function keep(files) {
   const page = await fetch(PAGE, { cache: "no-cache" })
   if (!page.ok) return
   const html = (await page.clone().text()).replace(/<script[^>]*nomodule[^>]*>/gi, "") // for old browsers, and not among the files
-  const scripts = html.match(/\/_next\/static\/chunks\/[^"'\\\s]+\.js/g) ?? []
+  const scripts = html.match(/\/_next\/static\/[^"'\\\s]+\.js/g) ?? [] // on Vercel they are one folder deeper than here
   if (!scripts.every((script) => files.some((file) => file.includes(script)))) return
   const cache = await caches.open(CACHE)
   const missing = await Promise.all(files.map(async (file) => ((await cache.match(file)) ? null : file)))
