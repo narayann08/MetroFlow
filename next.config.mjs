@@ -38,8 +38,9 @@ const nextConfig = {
   allowedDevOrigins: ownAddresses,
   poweredByHeader: false,
   devIndicators: false, // its button would lie on the menu of a phone; errors are still shown
-  // The site doesn't use Next.js's own pictures. Without this, anybody could let the server resize some at /_next/image.
-  images: { unoptimized: true },
+  // The site doesn't use Next.js's own pictures, so nobody should be able to let the server resize some at
+  // /_next/image. The first closes it here. Vercel doesn't look at that, only at the list of pictures it may resize.
+  images: { unoptimized: true, localPatterns: [] },
   // Keeps Next.js from writing extra files of its own into the project
   agentRules: false,
   experimental: { agentUpgrade: false },

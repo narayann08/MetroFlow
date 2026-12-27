@@ -4,6 +4,7 @@
  * The clock is Wednesday 23 December 2026, 2:40 pm.
  */
 
+import { readFileSync } from "node:fs"
 import { expect, test, type Browser, type Locator, type Page, type Route } from "@playwright/test"
 import { trainsAt } from "../../lib/metro-trains"
 
@@ -725,6 +726,11 @@ test("only this website's own pages may ask for the position", async ({ request 
 
 test("nobody can let the server resize pictures", async ({ request }) => {
   expect((await request.get("/_next/image?url=%2Fopengraph-image.png&w=640&q=75")).status()).toBe(404)
+  // Vercel goes by this list instead. Next.js itself puts the folder with the pictures of the build on it.
+  const { images } = JSON.parse(readFileSync(".next/images-manifest.json", "utf8"))
+  const mayResize = (path: string) => images.localPatterns.some(({ pathname }: { pathname: string }) => new RegExp(pathname).test(path))
+  expect(["/opengraph-image.png", "/icon-512.png", "/apple-icon.png", "/"].filter(mayResize)).toEqual([])
+  expect(images.remotePatterns).toEqual([])
 })
 
 test("before anything is chosen, the panel has all four lines at this hour", async ({ page }) => {
