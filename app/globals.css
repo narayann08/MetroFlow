@@ -1072,6 +1072,9 @@
   line-height: 22px;
   pointer-events: auto;
 }
+.mf-finger-label > * {
+  pointer-events: none; /* a train's label is written anew each second, also while a finger is on it */
+}
 .leaflet-container[data-finger] .mf-map-label:not(.mf-finger-label) {
   display: none; /* one label is enough */
 }

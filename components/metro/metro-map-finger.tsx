@@ -47,6 +47,7 @@ export function FingerLabel({
     let holdTimer = 0
     let isHeld = false
     let isOnLabel = false
+    let isGliding = false
 
     /** The ring around the station whose name is there. */
     const ring = (id: string | null) => {
@@ -108,7 +109,11 @@ export function FingerLabel({
       // the name is a button. Leaflet would also wait for the end of a touch on it, and miss that if the name goes away.
       if (isOnLabel) event.stopPropagation()
       else hide()
+      target?.addEventListener("touchend", onLost)
+      target?.addEventListener("touchcancel", onLost)
       if (touches.length > 1 || (target instanceof Element && target.closest(".leaflet-control"))) return // two fingers zoom the map
+      // Leaflet stops the map only once the finger moves, and then puts it back to where it was touched
+      if (isGliding && !isOnLabel) (map as L.Map & { _stop: () => void })._stop()
       const [touch] = touches
       start = touch
       if (isOnLabel) return
@@ -138,6 +143,26 @@ export function FingerLabel({
       endTouch()
       hide()
     }
+    /** A station that is drawn anew under the finger is gone from the page, and nobody else hears of the end of the touch. */
+    const onLost = ({ target }: Event) => {
+      if (target instanceof Element && target.isConnected) return
+      endTouch()
+      map.dragging.disable() // lets go of the map
+      map.dragging.enable()
+    }
+    /** After a quick finger the map glides on, until "moveend". */
+    const onGlide = ({ type }: L.LeafletEvent) => {
+      isGliding = type === "dragend"
+    }
+    /** The mouse of a laptop with a touch screen. */
+    const onClick = (event: MouseEvent) => {
+      if (!shown) return
+      if (event.target instanceof Element && event.target.closest(".mf-finger-label")) {
+        event.stopPropagation()
+        open(shown)
+      }
+      hide()
+    }
     const onTouchElsewhere = ({ target }: TouchEvent) => {
       if (!(target instanceof Node && container.contains(target))) hide()
     }
@@ -151,8 +176,10 @@ export function FingerLabel({
     container.addEventListener("touchend", onEnd, { passive: false })
     container.addEventListener("touchcancel", onCancel)
     container.addEventListener("contextmenu", onMenu)
+    container.addEventListener("click", onClick, { capture: true }) // before Leaflet too
     document.addEventListener("touchstart", onTouchElsewhere, { passive: true })
     map.on("zoomstart", hide)
+    map.on("dragend moveend", onGlide)
     return () => {
       endTouch()
       hide()
@@ -162,8 +189,10 @@ export function FingerLabel({
       container.removeEventListener("touchend", onEnd)
       container.removeEventListener("touchcancel", onCancel)
       container.removeEventListener("contextmenu", onMenu)
+      container.removeEventListener("click", onClick, { capture: true })
       document.removeEventListener("touchstart", onTouchElsewhere)
       map.off("zoomstart", hide)
+      map.off("dragend moveend", onGlide)
     }
   }, [map, trainsRef, words])
 

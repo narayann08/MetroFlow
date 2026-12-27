@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * metro-map-label.tsx: the dark label of the train the pointer is on: where it goes, and when it
- * reaches its next station. A tap counts: phones report it as a pointer that moved there.
+ * metro-map-label.tsx: the dark label of the train the mouse is on: where it goes, and when it
+ * reaches its next station. A finger has a label of its own (metro-map-finger.tsx).
  */
 
 import L from "leaflet"
@@ -60,7 +60,8 @@ export function TrainLabel({
       label.setLatLng(at)
     }
 
-    const onMove = (event: MouseEvent) => {
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return
       const isOnButton = event.target instanceof Element && event.target.closest(".leaflet-control")
       pointer = isOnButton ? null : event
       update()
@@ -75,13 +76,13 @@ export function TrainLabel({
     }
     // the train moves on under a pointer that rests
     const timer = window.setInterval(() => pointer && update(), REFRESH_MS)
-    container.addEventListener("mousemove", onMove)
-    container.addEventListener("mouseleave", onLeave)
+    container.addEventListener("pointermove", onMove)
+    container.addEventListener("pointerleave", onLeave)
     map.on("zoomstart", onZoomStart)
     return () => {
       window.clearInterval(timer)
-      container.removeEventListener("mousemove", onMove)
-      container.removeEventListener("mouseleave", onLeave)
+      container.removeEventListener("pointermove", onMove)
+      container.removeEventListener("pointerleave", onLeave)
       map.off("zoomstart", onZoomStart)
       container.removeAttribute("data-on-train")
       label.remove()

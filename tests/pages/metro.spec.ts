@@ -976,6 +976,119 @@ test("on a phone, two fingers zoom the map, and one finger moves it after that",
   await page.close()
 })
 
+test("on a phone whose page is enlarged with two fingers, one finger moves the page and not the map", async ({ browser }) => {
+  const { page, send, up, drag } = await phoneWithFinger(browser)
+  const cdp = await page.context().newCDPSession(page)
+  const top = () => page.evaluate(() => window.visualViewport!.pageTop)
+  const enlarge = async (scale: number) => {
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: scale })
+    await expect.poll(() => page.evaluate(() => window.visualViewport!.scale)).toBeCloseTo(scale, 1)
+  }
+  await enlarge(3)
+  const before = await top()
+  await send("touchStart", [{ x: 60, y: 200 }])
+  for (const y of [170, 140, 110, 80]) await send("touchMove", [{ x: 60, y }])
+  await page.waitForTimeout(150) // a finger that rests at the end: the page doesn't glide on
+  await send("touchMove", [{ x: 60, y: 79 }])
+  await up()
+  await expect.poll(top).toBeGreaterThan(before + 10)
+  await enlarge(1)
+  await expect(map(page).locator(".leaflet-container")).toHaveClass(/leaflet-grab/) // it listens to fingers again
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await drag({ x: 180, y: 250 }, 40, 20)
+  await page.close()
+})
+
+test("on a phone, a finger that catches the map while it glides holds it there", async ({ browser }) => {
+  const { page } = await phoneWithFinger(browser)
+  await page.clock.setSystemTime(NOW) // the map glides by the clock, so it has to run
+  // from here the touches would come too slowly for a map that glides, so the page makes them itself
+  const { flicked, caught, held, moved } = await page.evaluate(async () => {
+    const station = document.querySelector('[data-station="old_high_court"]')!
+    const target = station.closest(".leaflet-container")!
+    const place = () => station.getBoundingClientRect().x
+    const touch = (type: string, x: number) => {
+      const finger = new Touch({ identifier: 1, target, clientX: x, clientY: 250 })
+      target.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [finger], changedTouches: [finger], bubbles: true, cancelable: true }))
+    }
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+    touch("touchstart", 50)
+    for (let x = 80; x <= 320; x += 30) {
+      for (const next = Date.now() + 8; Date.now() < next; );
+      touch("touchmove", x)
+    }
+    const flicked = place()
+    touch("touchend", 320)
+    for (let tries = 0; tries < 100 && place() < flicked + 10; tries++) await wait(10)
+    touch("touchstart", 180)
+    const caught = place()
+    await wait(250)
+    const held = place()
+    touch("touchmove", 210)
+    const moved = place()
+    touch("touchend", 210)
+    return { flicked, caught, held, moved }
+  })
+  expect(caught).toBeGreaterThan(flicked + 5) // it went on without the finger
+  expect(held).toBeCloseTo(caught, 0)
+  expect(moved).toBeCloseTo(caught + 30, 0)
+  await page.close()
+})
+
+test("on a phone, a slow tap on the name of a train opens it, though the name is written anew each second", async ({ browser }) => {
+  const { page, send, middleOf, up } = await phoneWithFinger(browser)
+  const name = map(page).locator(".mf-finger-label")
+  // the northernmost train: nothing stands beside it
+  const trains = await map(page).locator(".mf-train i").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()).sort((a, b) => a.y - b.y))
+  await send("touchStart", [{ x: trains[0].x + trains[0].width / 2, y: trains[0].y + trains[0].height / 2 }])
+  await expect(name).toContainText("Yellow Line")
+  await up()
+  await send("touchStart", [await middleOf(name)])
+  await page.waitForTimeout(1200)
+  await up()
+  await expect(train(page)).toContainText("Yellow Line")
+  await expect(name).toHaveCount(0)
+  await page.close()
+})
+
+test("on a phone, the map lets go of a finger whose station was drawn anew meanwhile", async ({ browser }) => {
+  const { page, middleOf, down, send, up, tap } = await phoneWithFinger(browser)
+  // the phone needs a while to find out where it is
+  await page.evaluate(() => {
+    navigator.geolocation.getCurrentPosition = (found) => {
+      Object.assign(window, { find: () => found({ coords: { latitude: 23.0121, longitude: 72.5633, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition) })
+    }
+  })
+  await tap(page.getByRole("button", { name: "Nearest station" }))
+  // of a station with a name: where the names fit is worked out again
+  const dot = map(page).locator('.mf-metro-stop:has(b[data-shown="true"]) i').first()
+  const from = await middleOf(dot)
+  await down(dot)
+  for (const x of [15, 30, 45]) await send("touchMove", [{ x: from.x + x, y: from.y }])
+  await page.evaluate(() => (window as unknown as { find: () => void }).find())
+  await expect(board(page, "Paldi")).toBeVisible()
+  await up()
+  await expect(page.locator("body")).not.toHaveClass(/leaflet-dragging/)
+  await page.close()
+})
+
+test("on a laptop with a touch screen, the mouse opens a name that a finger called up", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 860 }, hasTouch: true })
+  await prepare(page)
+  await page.goto("/")
+  const station = (await stationOnMap(page, "GIFT City").boundingBox())!
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: station.x + station.width / 2, y: station.y + station.height / 2 }] })
+  const name = map(page).locator(".mf-finger-label")
+  await expect(name).toHaveText("GIFT City")
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await name.click()
+  await expect(board(page, "GIFT City")).toBeVisible()
+  await expect(name).toHaveCount(0)
+  await expect(map(page).locator("[data-finger]")).toHaveCount(0)
+  await page.close()
+})
+
 test("the map says how many trains run, and a click on one opens it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 860 })
   await prepare(page)

@@ -389,6 +389,7 @@ function Framing({
     const show = () => {
       // Leaflet takes no other view while it zooms
       if (isZooming.current) return void map.once("moveend", show)
+      if ((map.dragging as L.Handler & { moving: () => boolean }).moving()) return // the visitor has the map in hand
       if (place) {
         map.invalidateSize({ animate: false }) // on a phone the map may have been hidden until now
         isOwnMove.current = false
@@ -448,6 +449,19 @@ function SpaceBar() {
     }
     container.addEventListener("keydown", onKeyDown)
     return () => container.removeEventListener("keydown", onKeyDown)
+  }, [map])
+  return null
+}
+
+/** While the page itself is enlarged with two fingers, the map can fill the whole screen. Fingers move the page then, or nobody would get away from the map. */
+function EnlargedPage() {
+  const map = useMap()
+  useEffect(() => {
+    const view = window.visualViewport
+    if (!view || !window.matchMedia("(pointer: coarse)").matches) return
+    const onResize = () => [map.dragging, map.touchZoom].forEach((handler) => (view.scale > 1.05 ? handler.disable() : handler.enable()))
+    view.addEventListener("resize", onResize)
+    return () => view.removeEventListener("resize", onResize)
   }, [map])
   return null
 }
@@ -542,6 +556,7 @@ export default function MetroMapInner({
         <ZoomControl key={text.language} zoomInTitle={text.zoomIn} zoomOutTitle={text.zoomOut} />
         <WheelZoomAfterClick />
         <SpaceBar />
+        <EnlargedPage />
         {/* every white edge first, so no line's edge cuts through another line */}
         {TRACKS.map(({ id, path }) => (
           <Polyline key={`${id}-edge`} positions={path} className="mf-rail-edge" interactive={false} />

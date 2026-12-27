@@ -2,7 +2,8 @@
  * metro-frame.tsx: the page's shape. On a wide screen, and on a phone held sideways, the header
  * runs across the top, the panel stands at the left and scrolls by itself, and the map fills the
  * rest. On an upright phone the map stays under the header while the panel slides up over it, and
- * the menu is at the lower edge.
+ * the menu is at the lower edge. The map never leaves less than a strip of the panel in sight: on the
+ * map a finger moves the map, not the page.
  */
 
 import type { ReactNode } from "react"
@@ -36,7 +37,7 @@ export function MetroFrame({ menu, map, hasMap, children }: MetroFrameProps) {
         >
           {children}
         </div>
-        <div className={cn("sticky top-[var(--header)] order-1 h-[40svh] min-h-[230px] beside:static beside:order-none beside:h-full beside:min-h-0", !hasMap && "hidden beside:block")}>
+        <div className={cn("sticky top-[var(--header)] order-1 h-[40svh] min-h-[min(230px,calc(100svh-var(--header)-var(--menu)-48px))] beside:static beside:order-none beside:h-full beside:min-h-0", !hasMap && "hidden beside:block")}>
           {map}
         </div>
       </main>
