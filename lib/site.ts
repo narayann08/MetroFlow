@@ -8,6 +8,9 @@ import type { Metadata } from "next"
 
 export const SITE_NAME = "MetroFlow"
 
+/** Namecheap passes on what comes here (DEPLOYMENT.md). */
+export const CONTACT = "metroflow@darbar.me"
+
 /** What people type into a search comes first: a list of results cuts off the end. */
 export const SITE_TITLE = `Ahmedabad metro map, timings and fares | ${SITE_NAME}`
 

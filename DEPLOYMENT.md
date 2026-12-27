@@ -28,6 +28,10 @@ You can use a subdomain of a domain that already shows something else. The `verc
 2. **Where you bought the domain:** Add that record in the DNS settings. It is a `CNAME`. The host is only the first part (`metroflow`), and the value is what Vercel shows. Vercel sets up `https` by itself once it sees the record.
 3. **Vercel again:** Redeploy, so that `sitemap.xml` and the picture of a shared link have the new address.
 
+## The mail address
+
+The guide and the README name `metroflow@darbar.me`. There is no mailbox behind it: Namecheap passes every mail on to a Gmail account (Domain List > Manage > Redirect Email). A filter in that Gmail account keeps these mails out of the spam folder. If you put the site online yourself, change the address in `lib/site.ts` and in the README.
+
 ## Being found on Google
 
 The site has what a search engine needs: a page for every station, for the timings and for the fares, a description of each, and a `sitemap.xml` with all of them. They are made from the timetable and the fares in `lib/` each time the site is built, so they need no work of their own.

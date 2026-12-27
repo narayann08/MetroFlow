@@ -14,6 +14,7 @@ import { GiftCityBus } from "@/components/metro/notes"
 import { useText } from "@/hooks/use-text"
 import { TOPICS, type Topic } from "@/lib/metro-link"
 import { stations } from "@/lib/metro/metroData"
+import { CONTACT } from "@/lib/site"
 
 interface GuidePanelProps {
   topic: Topic | null
@@ -82,6 +83,12 @@ function Content({ topic, today, station, onStation }: Omit<GuidePanelProps, "to
       return (
         <>
           <Paragraphs lines={text.aboutText} />
+          <div className="text-base">
+            <p className="text-soft">{text.contact}</p>
+            <a href={`mailto:${CONTACT}`} className="link pointer-coarse:inline-block pointer-coarse:py-2">
+              {CONTACT}
+            </a>
+          </div>
           <Credits names={text.credits} />
         </>
       )

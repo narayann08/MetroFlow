@@ -989,6 +989,7 @@ test("every page of the guide opens", async ({ page }) => {
   }
   // the credits that the licences ask for
   await page.goto("/?guide=about")
+  await expect(page.getByRole("link", { name: "metroflow@darbar.me" })).toHaveAttribute("href", "mailto:metroflow@darbar.me")
   for (const name of ["Gujarat Metro (GMRC)", "© OpenStreetMap contributors"]) {
     await expect(page.getByRole("main").getByRole("link", { name })).toBeVisible()
   }

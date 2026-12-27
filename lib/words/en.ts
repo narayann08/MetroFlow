@@ -229,6 +229,8 @@ export interface Words {
   install: string
   openStation: (station: string) => string
   aboutText: string[]
+  /** Above the mail address. */
+  contact: string
   credits: { times: string; map: string; typeface: string }
 }
 
@@ -484,5 +486,6 @@ export const en: Words = {
     "Visits are counted, without cookies: the time, the kind of device, the page you came from, and the city that your internet connection points to. The stations you look up are not part of that.",
     "The pictures of the map come from OpenStreetMap's servers, so those see your IP address and which part of the map you look at.",
   ],
+  contact: "Found a mistake, or have a question?",
   credits: { times: "Timetable and fares", map: "Map, stations, track and places", typeface: "Typeface" },
 }

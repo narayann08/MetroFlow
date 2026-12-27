@@ -188,6 +188,7 @@ To put it online, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 ## Good to know
 
 - **MetroFlow is not connected to GMRC.** Before a trip that matters, check the times at the station.
+- **Found a mistake, or have a question?** Write to [metroflow@darbar.me](mailto:metroflow@darbar.me).
 - **How full a train is** ("usually some room") is a guess from the hour and the line. Nobody counts.
 - **Visits are counted** with Vercel Web Analytics, without cookies. The stations somebody looks up are cut off before anything is sent.
 - **The parking list** has not been checked on site, and the page says so.
