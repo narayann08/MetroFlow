@@ -56,6 +56,7 @@ const MATCHES: ((entry: Entry, typed: string) => boolean)[] = [
   ({ starts }, typed) => starts[0] === typed,
   ({ starts, words }, typed) => words.length > 0 && (isInside(starts, typed) || isInside(words, typed)),
   ({ starts }, typed) => starts[0].startsWith(typed),
+  ({ starts }, typed) => starts.some((start) => start.startsWith(typed)),
   ({ starts }, typed) => isInside(starts, typed),
 ]
 

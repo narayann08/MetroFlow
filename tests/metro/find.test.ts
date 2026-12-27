@@ -40,6 +40,15 @@ test("a metro station comes before the places named after it", () => {
   }
 })
 
+test("another name of a station leads to it, not to something on that road or with the letters in a word", () => {
+  for (const [typed, name] of [["ashram road", "Old High Court"], ["gh road", "Sector-1"], ["acher", "Sabarmati"], ["koba highway", "Koba Circle"]]) {
+    expect(isPlace(found(typed)[0]), typed).toBe(false)
+    expect(firstStation(typed), typed).toBe(name)
+  }
+  // but a place that is called so is where it is
+  for (const typed of ["IIMA", "Law Garden", "NFSU", "Sabarmati Ashram", "Bullet Train Hub"]) expect(isPlace(found(typed)[0]), typed).toBe(true)
+})
+
 test("letters by their Gujarati or Hindi names, and nothing twice", () => {
   expect(found("આઈઆઈએમ")[0].name).toMatch(/IIM/)
   for (const typed of ["hospital", "sabarmati", "ગાંધી આશ્રમ"]) expect(new Set(found(typed)).size, typed).toBe(found(typed).length)
