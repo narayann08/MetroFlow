@@ -482,6 +482,7 @@ export const en: Words = {
     "How full a train is, is a guess from the hour and the line. Nobody counts.",
     "There are no accounts. Your language, card, daily trip, last searches and recent trips are kept on this device only, and your position is never sent or kept.",
     "Visits are counted, without cookies: the time, the kind of device, the page you came from, and the city that your internet connection points to. The stations you look up are not part of that.",
+    "The pictures of the map come from OpenStreetMap's servers, so those see your IP address and which part of the map you look at.",
   ],
   credits: { times: "Timetable and fares", map: "Map, stations, track and places", typeface: "Typeface" },
 }
