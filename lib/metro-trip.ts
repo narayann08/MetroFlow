@@ -214,8 +214,10 @@ export function metroTripAt(fromId: string, toId: string, when: When | null, tod
   if (!when) return metroTrip(fromId, toId, today, now)
   if (when.kind === "arrive") {
     const trip = metroTripBy(fromId, toId, when.date, when.time, when.date === today ? now : undefined)
-    // the last train in time has just left, and whoever sits in it still needs the trip
-    return trip ?? (when.time >= now ? metroTripBy(fromId, toId, when.date, when.time) : null)
+    if (trip || when.date !== today) return trip
+    // the last train in time has left: only whoever sits in it still needs the trip
+    const gone = metroTripBy(fromId, toId, when.date, when.time)
+    return gone && gone.arrives.at(-1)! >= now ? gone : null
   }
   return metroTrip(fromId, toId, when.date, when.time)
 }

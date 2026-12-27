@@ -52,31 +52,38 @@ const QUARTER = 15
 /** From 5 am to 11:45 pm: no train runs outside of these. A list, because the browser's own field may count to 24. */
 const TIMES = Array.from({ length: 76 }, (_, index) => addMinutes("05:00", index * QUARTER))
 /** The first of them that is at this time or after it. */
-const quarterFrom = (time: string) => TIMES.find((quarter) => quarter >= time) ?? TIMES[TIMES.length - 1]
+const quarterFrom = (time: string) => TIMES.find((quarter) => quarter >= time) ?? time
 
-type Moment = Pick<When, "date" | "time">
-
-/** By when to be there, before anything is chosen: most trips are done within an hour. At night the next morning is meant. */
-function usualArrival(today: string, now: string): Moment {
-  if (now >= "22:00") return { date: addDays(today, 1), time: "09:00" }
-  return { date: today, time: now < "06:00" ? "09:00" : quarterFrom(addMinutes(now, 60)) }
-}
+export type Moment = Pick<When, "date" | "time">
 
 const isBefore = (one: Moment, other: Moment) => `${one.date} ${one.time}` < `${other.date} ${other.time}`
+
+/**
+ * By when to be there, before anything is chosen: most trips are done within an hour. When the next
+ * train gets there later than that, `soonest`, then by that time. At night the next morning is meant.
+ */
+function usualArrival(today: string, now: string, soonest: Moment | null): Moment {
+  const isOver = now >= "22:00" || (soonest !== null && soonest.date > today)
+  const isMorning = isOver || now < "06:00"
+  const usual = { date: isOver ? addDays(today, 1) : today, time: isMorning ? "09:00" : quarterFrom(addMinutes(now, 60)) }
+  return soonest && isBefore(usual, soonest) ? { ...soonest, time: quarterFrom(soonest.time) } : usual
+}
 
 interface WhenFieldsProps {
   when: When | null
   today: string
   now: string
+  /** When the next train from now on gets there. Null while that isn't known. */
+  soonest: () => Moment | null
   onChange: (when: When | null) => void
 }
 
-export function WhenFields({ when, today, now, onChange }: WhenFieldsProps) {
+export function WhenFields({ when, today, now, soonest, onChange }: WhenFieldsProps) {
   const text = useText()
 
   function choose(kind: (typeof KINDS)[number]) {
     if (kind === "now") return onChange(null)
-    const usual = kind === "arrive" ? usualArrival(today, now) : { date: today, time: quarterFrom(now) }
+    const usual = kind === "arrive" ? usualArrival(today, now, soonest()) : { date: today, time: quarterFrom(now) }
     // a time that was chosen before stays, unless it is too soon for this
     onChange({ ...(when && !isBefore(when, usual) ? when : usual), kind })
   }

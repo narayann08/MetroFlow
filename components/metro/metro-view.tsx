@@ -18,7 +18,7 @@ import { DayNote } from "@/components/metro/notes"
 import { FindMyTrain } from "@/components/metro/on-train"
 import { RecentStations, RecentTrips } from "@/components/metro/recent"
 import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
-import { TripFields, type TripEnds, WhenFields } from "@/components/metro/trip-fields"
+import { type Moment, TripFields, type TripEnds, WhenFields } from "@/components/metro/trip-fields"
 import { AddressWatcher, useMetroLink } from "@/components/metro/use-metro-link"
 import { usePanelMoves } from "@/components/metro/use-panel-moves"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -239,6 +239,12 @@ export function MetroView() {
     else pickStation(id)
   }
 
+  /** When someone who leaves now gets there: by an earlier time nobody can. */
+  function soonest(): Moment | null {
+    const next = times && today && now && link.from && link.to ? times.metroTrip(link.from, link.to, today, now) : null
+    return next && { date: addDays(today!, next.isNextDay ? 1 : 0), time: next.arrives[0] }
+  }
+
   function openTrip(fromId: string, toId: string, next: When | null) {
     plan("top", true)
     open({ from: fromId, to: toId, when: next })
@@ -361,7 +367,7 @@ export function MetroView() {
             </div>
           )}
           {view === "trip" && <TripFields key={focusOn} from={from} to={to} focusOn={focusOn} onChange={pickTrip} />}
-          {view === "trip" && today && now && <WhenFields when={when} today={today} now={now} onChange={(next) => adjust({ ...link, when: next })} />}
+          {view === "trip" && today && now && <WhenFields when={when} today={today} now={now} soonest={soonest} onChange={(next) => adjust({ ...link, when: next })} />}
           {twice?.at === endsOf(link) && (
             <p role="alert" className="text-base text-warning">
               {text.twice(text.name(stations[twice.id]))}

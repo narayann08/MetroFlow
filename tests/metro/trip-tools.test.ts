@@ -8,6 +8,7 @@ import { blueLineHours, faresFrom, lineHours, nearAirport } from "../../lib/guid
 import { addMinutes } from "../../lib/format"
 import { stationBoard } from "../../lib/metro-board"
 import { usualCrowd } from "../../lib/metro-crowd"
+import type { LineId } from "../../lib/metro-lines"
 import { meetOnTrain, type Meeting } from "../../lib/metro-meet"
 import { everyOfTrain, metroTrip, metroTripAt, metroTripBy, trainBefore, withTrain } from "../../lib/metro-trip"
 import { stations } from "../../lib/metro/metroData"
@@ -29,6 +30,16 @@ test("being there by a time: the last trains that arrive before it", () => {
   // the last one in time has left and is on its way: whoever sits in it still sees the trip
   const last = trip.next.at(-1)!
   expect(metroTripAt("thaltej", "paldi", { kind: "arrive", date: WEDNESDAY, time: "10:00" }, WEDNESDAY, addMinutes(last, 1))!.next.at(-1)).toBe(last)
+})
+
+test("being there by a time nobody can make any more: no train that has gone is offered", () => {
+  // the last train that gets to GIFT City before three is there long before two
+  const by = (time: string, now: string) => metroTripAt("paldi", "gift_city", { kind: "arrive", date: WEDNESDAY, time }, WEDNESDAY, now)
+  expect(by("15:00", "14:00")).toBeNull()
+  expect(metroTripBy("paldi", "gift_city", WEDNESDAY, "15:00")!.arrives.at(-1)! < "14:00").toBe(true)
+  // the first one that does is there by its own minute
+  const next = metroTrip("paldi", "gift_city", WEDNESDAY, "14:00")!
+  expect(by(next.arrives[0], "14:00")!.next).toEqual([next.next[0]])
 })
 
 test("one train earlier, for more time at the change", () => {
@@ -94,6 +105,18 @@ test("someone further up the line stays at their own station: the same train com
   expect(second.time < legs[1].departs).toBe(true)
 })
 
+test("someone who can't be at any stop of the trip in time gets on where the same train comes past earlier", () => {
+  const { legs } = metroTrip("motera_stadium", "infocity", WEDNESDAY, "12:15")!
+  const meeting = meetOnTrain("kalupur", "motera_stadium", legs, WEDNESDAY, "11:45") as Meeting
+  expect(meeting).toMatchObject({ station: { id: "old_high_court" }, isOnPlatform: false, stops: legs[0].stops.length })
+  expect(meeting.time < legs[0].departs).toBe(true)
+  expect(meeting.trip!.legs.at(-1)!.times.at(-1)! < meeting.time).toBe(true)
+  // with more time they meet on the platform where the first one gets on
+  expect(meetOnTrain("kalupur", "motera_stadium", legs, WEDNESDAY, "11:00")).toMatchObject({ station: { id: "motera_stadium" }, isOnPlatform: true })
+  // and with less there is no way any more
+  expect(meetOnTrain("kalupur", "motera_stadium", legs, WEDNESDAY, "12:00")).toBeNull()
+})
+
 test("how full a train usually is: the rush in the middle of the city, not at its ends", () => {
   const trainAt = (time: string) => metroTrip("shahpur", "gheekanta", WEDNESDAY, time)!.legs[0]
   const [rush, noon] = [trainAt("09:00"), trainAt("13:00")]
@@ -116,6 +139,11 @@ test("first and last trains from both ends of a line, and the Blue Line's hours"
   const [west, east] = lineHours("blue", "Mon-Fri", "2026-12-26") // a Saturday: the next weekday counts
   expect([west.from.id, east.from.id]).toEqual(["thaltej_gam", "vastral_gam"])
   expect(west.first < "07:00" && west.last > "21:00").toBe(true)
+  // "about" with every time that GMRC doesn't print, on whichever line
+  const abouts = (line: LineId) => lineHours(line, "Mon-Fri", WEDNESDAY).map(({ isFirstAbout, isLastAbout }) => [isFirstAbout, isLastAbout])
+  expect(abouts("blue")).toEqual([[true, true], [true, true]])
+  expect(abouts("red")).toEqual([[false, true], [true, true]])
+  expect([...abouts("green"), ...abouts("purple")].flat()).not.toContain(true)
   expect(blueLineHours("Mon-Fri").find(({ from }) => from === "08:00")).toEqual({ from: "08:00", until: "11:00", every: "5 to 6" })
   expect(blueLineHours("Sunday").map(({ every }) => every)).toEqual(["20", "12", "20"])
 })

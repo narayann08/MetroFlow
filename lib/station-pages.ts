@@ -8,7 +8,7 @@
  */
 
 // relative paths, not "@/": the metro tests run without that shortcut
-import { NBSP, toTime } from "./format"
+import { clock, NBSP, toTime } from "./format"
 import type { DayKind } from "./guide"
 import { blueLineEvery, lineEvery } from "./metro-frequency"
 import { LINE_IDS, type LineId } from "./metro-lines"
@@ -91,7 +91,13 @@ function frequency(line: LineId): string[] {
   }
   const every = (hour: number) => lineEvery(line, "Mon-Fri", at(hour))!.every
   if (line === "red") return [`Every ${every(12)} minutes, and every ${every(22.5)} after 10 pm. About every second train goes on to Gandhinagar.`]
-  if (line === "green") return [`About every ${every(12)} minutes until 8:15 pm, and about every ${every(7)} before 8 am. After 8:15 pm there is one more train from each end.`]
+  if (line === "green") {
+    const last = (from: string, next: string) => clock(firstAndLast(from, next).map((reach) => reach.last).sort().at(-1)!)
+    return [
+      `About every ${every(12)} minutes until 8:15 pm, and about every ${every(7)} before 8 am.`,
+      `One more train leaves Mahatma Mandir at ${last("mahatma_mandir", "sector_24")}, and one Koteshwar Road at ${last("koteshwar_road", "vishwakarma_college")}.`,
+    ]
+  }
   return ["Only 8 trains a day each way: in the morning, and from about 4 to 7 pm. In between GMRC runs a bus from GNLU."]
 }
 

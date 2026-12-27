@@ -70,6 +70,7 @@ test("how often trains run is said with GMRC's figures", () => {
   expect(howOften("blue")[0]).toContain("every 5 to 6 minutes from 8 to 11\u00a0am")
   expect(howOften("red")[0]).toContain("Every 12 minutes, and every 20 after 10\u00a0pm")
   expect(howOften("green")[0]).toContain("About every 24 minutes")
+  expect(howOften("green")[1]).toBe("One more train leaves Mahatma Mandir at 9:00\u00a0pm, and one Koteshwar Road at 9:20\u00a0pm.")
   const toGift = (schedulesByStation.get("gnlu") ?? []).filter((train) => (!train.dayType || train.dayType === "Mon-Fri") && train.stations.at(-1) === "gift_city")
   expect(toGift).toHaveLength(8)
   for (const line of LINE_IDS) expect(howOften(line).join(" ")).not.toMatch(/undefined|null/)

@@ -272,6 +272,13 @@ test("a trip can be asked for another day, to leave or to be there by a time", a
   await expect(page.getByRole("main")).toContainText(`No train gets there by 5:00${NBSP}am on that day`)
   await page.getByRole("radio", { name: "Leave now" }).click()
   await expect(answer).toContainText("Next train in about")
+  // the hour that is proposed can be kept, also when the next train is hours away
+  await page.goto("/?from=paldi&to=gift_city")
+  const toGiftCity = trip(page, "Paldi", "GIFT City")
+  await expect(toGiftCity).toContainText("Next train")
+  await page.getByRole("radio", { name: "Arrive by" }).click()
+  await expect(page).toHaveURL(/arrive=2026-12-23T1[67]:\d\d$/)
+  await expect(toGiftCity.getByRole("heading", { level: 2 })).toHaveText(/^Leaves /)
   // a holiday on the day of the trip
   await page.goto("/?from=thaltej&to=paldi&leave=2027-01-14T09:00")
   await expect(answer).toContainText("Uttarayan is a public holiday, so trains may run differently that day.")

@@ -8,7 +8,7 @@ import { addDays } from "./dates"
 import { blueLineEvery } from "./metro-frequency"
 import type { LineId } from "./metro-lines"
 import { metresTo, type NearStation } from "./metro-nearest"
-import { metroTrip } from "./metro-trip"
+import { leavesAbout, metroTrip } from "./metro-trip"
 import { stations, type Station } from "./metro/metroData"
 import { calculateFare, getDayType } from "./metro/routePlanner"
 import { lineStations } from "./metro/segmentTimings"
@@ -34,6 +34,9 @@ export interface LineHours {
   from: Station
   first: string
   last: string
+  /** GMRC prints no time for it, ours is worked out, so say "about". */
+  isFirstAbout: boolean
+  isLastAbout: boolean
 }
 
 /** The first and the last train from both ends of a line, on the next such day from `today` on. */
@@ -46,7 +49,7 @@ export function lineHours(line: LineId, kind: DayKind, today: string): LineHours
   ]
   return ends.flatMap(([from, next]) => {
     const trip = metroTrip(from, next, date, "00:00")
-    return trip?.last ? [{ from: stations[from], first: trip.next[0], last: trip.last }] : []
+    return trip?.last ? [{ from: stations[from], first: trip.next[0], last: trip.last, isFirstAbout: leavesAbout(trip.ways[0]), isLastAbout: trip.isLastAbout }] : []
   })
 }
 

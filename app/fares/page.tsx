@@ -38,7 +38,7 @@ const TRIPS = [
   ["old_high_court", "gift_city"],
   ["sabarmati_railway_station", "gift_city"],
 ]
-/** The minutes of a trip are nearly the same all day. These are the ones at noon on a Monday. */
+/** With a change, the minutes of a trip differ from train to train. These are the ones at noon on a Monday. */
 const NOON = ["2026-12-28", "12:00"] as const
 
 export default function FaresPage() {
@@ -88,7 +88,7 @@ export default function FaresPage() {
               })}
             </tbody>
           </table>
-          <p className="text-sm text-soft">The minutes are from leaving to getting there, with the wait at a change. The other way costs the same.</p>
+          <p className="text-sm text-soft">The minutes are those at noon, from leaving to getting there. With a change they depend on the train. The other way costs the same.</p>
         </Section>
         <Section title="Cards and tokens">
           <div className="max-w-[62ch] space-y-3 text-base">

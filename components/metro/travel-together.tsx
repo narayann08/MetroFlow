@@ -17,12 +17,12 @@ function sentences(meeting: Meeting | "end", end: Station, trip: MetroTrip, text
   if (meeting === "end") return [text.meetAtEnd(text.name(end))]
   const station = text.name(meeting.station)
   const time = text.said(meeting.time, arrivesAbout(trip.legs))
-  const together = text.meetTogether(meeting.stops, text.name(end))
-  if (!meeting.trip) return [text.meetSame(station, time), together]
+  const there = [meeting.isOnPlatform ? text.meetAt(station, time) : text.meetSame(station, time), text.meetTogether(meeting.stops, text.name(end))]
+  if (!meeting.trip) return there
   const [{ departs, lineId }] = meeting.trip.legs
   const start = text.name(meeting.start)
   const often = meeting.trip.every ? ` ${text.sentence(text.every(meeting.trip.every))}` : ""
-  return [text.meetLeave(start, text.said(departs, leavesAbout(meeting.trip.legs)), text.lines[lineId]) + often, text.meetAt(station, time), together]
+  return [text.meetLeave(start, text.said(departs, leavesAbout(meeting.trip.legs)), text.lines[lineId]) + often, ...there]
 }
 
 interface TravelTogetherProps {

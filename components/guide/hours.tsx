@@ -10,7 +10,6 @@ import { useText } from "@/hooks/use-text"
 import { clock, wholeHour } from "@/lib/format"
 import { blueLineHours, DAY_KINDS, dayKindOf, lineHours } from "@/lib/guide"
 import { LINE_IDS } from "@/lib/metro-lines"
-import { cn } from "@/lib/utils"
 
 export function Hours({ today }: { today: string }) {
   const text = useText()
@@ -32,15 +31,15 @@ export function Hours({ today }: { today: string }) {
                 {text.last}
               </th>
             </tr>
-            {lineHours(line, kind, today).map(({ from, first, last }) => (
-              <tr key={from.id} className="align-baseline last:[&>*]:pb-3">
-                {/* beside the time, not the "about" above it */}
-                <th scope="row" className={cn("pr-2 font-medium", line === "blue" && "align-bottom")}>
+            {lineHours(line, kind, today).map(({ from, first, last, isFirstAbout, isLastAbout }) => (
+              // the times stand beside the name, an "about" above them
+              <tr key={from.id} className="align-bottom last:[&>*]:pb-3">
+                <th scope="row" className="pr-2 font-medium">
                   {text.name(from)}
                 </th>
-                {[first, last].map((time, index) => (
+                {[[first, isFirstAbout] as const, [last, isLastAbout] as const].map(([time, isAbout], index) => (
                   <td key={index} className="text-right font-semibold whitespace-nowrap">
-                    {line === "blue" && <span className="block text-xs leading-3 font-normal text-soft">{text.about} </span>}
+                    {isAbout && <span className="block text-xs leading-3 font-normal text-soft">{text.about} </span>}
                     {clock(time)}
                   </td>
                 ))}
