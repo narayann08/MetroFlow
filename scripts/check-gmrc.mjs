@@ -46,23 +46,31 @@ async function load(url, options) {
   }
 }
 
-/** The documents and pictures that GMRC put on a page, without the smaller copies of the same picture. No link is longer than 500 letters, so a broken page can't keep it busy for minutes. */
+/** One thing that can't be reached doesn't stop the others. The run then ends as failed, and GitHub mails that too. */
+function fail(error) {
+  console.error(error.message)
+  process.exitCode = 1
+}
+
+/** The documents and pictures that GMRC put on a page. A smaller copy of a picture only counts when the picture itself isn't there. No link is longer than 500 letters, so a broken page can't keep it busy for minutes. */
 export function filesOn(html) {
   const addresses = html.match(/\/\/www\.gujaratmetrorail\.com\/[^"'\s<>()]{1,500}/gi) ?? []
-  const links = addresses.flatMap((address) => address.match(/^.*uploads\/20\d\d\/.+\.(pdf|png|jpe?g|webp)/i)?.[0] ?? [])
-  return [...new Set(links.map((link) => `https:${link}`))].filter((link) => !/-\d+x\d+\.\w+$/.test(link))
+  const links = new Set(addresses.flatMap((address) => address.match(/^.*uploads\/20\d\d\/.+\.(pdf|png|jpe?g|webp)/i)?.[0] ?? []).map((link) => `https:${link}`))
+  const size = /-\d+x\d+(\.\w+)$/ // "Notice-1024x724.png"
+  return [...links].filter((link) => !size.test(link) || !["$1", "-scaled$1"].some((end) => links.has(link.replace(size, end))))
 }
 
 /** Each file with its size: GMRC also puts a new timetable under the name of the old one. */
 async function files() {
   const links = filesOn(await (await load(HOME)).text())
   if (links.length === 0) throw new Error(`${HOME}: no files on it. Has the page changed?`)
-  const lines = []
-  for (const link of links) {
+  const lines = links.map(async (link) => {
     const response = await load(link, { method: "HEAD" })
-    if (response.ok) lines.push(`${link} (${response.headers.get("content-length")} bytes)`)
-  }
-  return lines
+    return `${link} (${response.ok ? `${response.headers.get("content-length")} bytes` : `answer ${response.status}`})`
+  })
+  const looks = await Promise.allSettled(lines)
+  looks.forEach((look) => look.reason && fail(look.reason))
+  return looks.flatMap((look) => look.value ?? [])
 }
 
 async function otherFares() {
@@ -77,17 +85,15 @@ async function otherFares() {
   return lines
 }
 
-/** The links of the stories whose title has the word "metro" and says that it is ours, not the one in Delhi or Surat. */
+/** The links of the stories whose title has the word "metro" and that are about ours, not the one in Delhi or Surat: the title says so, or the story is among those of our two cities. */
 export function metroStories(list) {
   const stories = [...list.matchAll(/<loc>(https:\/\/english\.gujaratsamachar\.com\/[\w./%-]+)<\/loc>[\s\S]*?<news:title>([\s\S]*?)<\/news:title>/g)]
-  return stories.filter(([, , title]) => /\bmetro\b/i.test(title) && /ahmedabad|gandhinagar|gujarat|gmrc/i.test(title)).map(([, link]) => link)
+  if (stories.length === 0) throw new Error(`${STORIES}: no stories in it. Has the list changed?`)
+  const isOurs = (title, link) => /ahmedabad|gandhinagar|gujarat|gmrc/i.test(title) || /\/news\/(ahmedabad|gandhinagar)\//.test(link)
+  return stories.filter(([, link, title]) => /\bmetro\b/i.test(title) && isOurs(title, link)).map(([, link]) => link)
 }
 
-async function stories() {
-  const list = await (await load(STORIES)).text()
-  if (!list.includes("<news:title>")) throw new Error(`${STORIES}: no stories in it. Has the list moved?`)
-  return metroStories(list)
-}
+const stories = async () => metroStories(await (await load(STORIES)).text())
 
 /** The text of the issue. The name with the @ is what makes GitHub send a mail. */
 export const issueText = (news, repo) => `@${repo.split("/")[0]} This is new on GMRC's website or in the news about the metro:
@@ -107,22 +113,27 @@ async function askGitHub(path, body) {
   return response.json()
 }
 
+/** The texts of all issues that this check has opened. GitHub gives a hundred at a time. */
+async function oldNews() {
+  const texts = []
+  for (let page = 1; ; page++) {
+    const issues = await askGitHub(`issues?state=all&per_page=100&page=${page}&creator=${encodeURIComponent("github-actions[bot]")}`)
+    texts.push(...issues.map((issue) => issue.body))
+    if (issues.length < 100) return texts.join("\n")
+  }
+}
+
 async function main() {
   const isOnGitHub = Boolean(process.env.GITHUB_TOKEN)
   const looks = await Promise.allSettled([files(), otherFares(), stories()])
-  const issues = isOnGitHub ? await askGitHub(`issues?state=all&per_page=100&creator=${encodeURIComponent("github-actions[bot]")}`) : []
-  const seen = issues.map((issue) => issue.body).join("\n")
+  const seen = isOnGitHub ? await oldNews() : ""
   const news = looks.flatMap((look) => look.value ?? []).filter((line) => !seen.includes(line))
   console.log(news.length > 0 ? news.join("\n") : "Nothing new.")
   if (isOnGitHub && news.length > 0) {
     const date = new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" })
     await askGitHub("issues", { title: `News about the metro, ${date}`, body: issueText(news, process.env.GITHUB_REPOSITORY) })
   }
-  // One that can't be reached doesn't stop the others. The run then ends as failed, and GitHub mails that too.
-  for (const { reason } of looks.filter((look) => look.status === "rejected")) {
-    console.error(reason.message)
-    process.exitCode = 1
-  }
+  looks.forEach((look) => look.reason && fail(look.reason))
 }
 
 if (import.meta.filename === process.argv[1]) await main()
