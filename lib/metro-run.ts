@@ -19,6 +19,8 @@ export interface TrainRun {
   at: number
 }
 
+/** For so long after its last stop someone may still ask about a train. */
+const ENDED_MINUTES = 20
 /** From here on a train that hasn't left yet stands at its first station. */
 const WAITS_MINUTES = 5
 
@@ -46,4 +48,14 @@ export function waitingRun(trainId: string, moment: Date): TrainRun | null {
   const thisMinute = Math.floor(moment.getTime() / 60_000)
   const leaving = trainRun(trainId, new Date((thisMinute + wait) * 60_000))
   return leaving && { ...leaving, train: { ...leaving.train, isStopped: true }, at: 0 }
+}
+
+/** The same in the first minutes after its last stop, as it stood there: the timetable takes it off the map soon, but people still sit in it. */
+export function endedRun(trainId: string, moment: Date): TrainRun | null {
+  const schedule = trainSchedules.find(({ id }) => id === trainId)
+  if (!schedule) return null
+  const since = minutesUntil(timeIst(moment), toTime(minuteAt(schedule, schedule.stations.at(-1)!)))
+  if (since < 0 || since > ENDED_MINUTES) return null
+  const thisMinute = Math.floor(moment.getTime() / 60_000)
+  return trainRun(trainId, new Date((thisMinute - since) * 60_000))
 }

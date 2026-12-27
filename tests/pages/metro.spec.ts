@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs"
 import { expect, test, type Browser, type Locator, type Page, type Route } from "@playwright/test"
 import { trainsAt } from "../../lib/metro-trains"
+import { stations } from "../../lib/metro/metroData"
 
 const NOW = new Date("2026-12-23T09:10:00Z")
 const PHONE = { width: 375, height: 740 }
@@ -573,6 +574,21 @@ test("a late train near its end still opens, though by the timetable it has arri
   await expect(train(page)).toContainText("Measured by your phone")
   await expect(train(page)).toContainText("behind the timetable")
   await expect(train(page)).not.toContainText("isn't running now")
+})
+
+test("a train that has come to its last stop says so, and is not called late for standing there", async ({ page, context }) => {
+  await prepare(page)
+  await context.grantPermissions(["geolocation"])
+  const [latitude, longitude] = stations.thaltej_gam.coordinates // where a train came in at 2:35 pm
+  await context.setGeolocation({ latitude, longitude, accuracy: 10 })
+  await page.goto("/")
+  await page.getByRole("button", { name: "I'm on a train now" }).click()
+  const row = page.getByRole("button", { name: /^Blue Line towards Thaltej Gam/ })
+  await expect(row).toContainText("This train has reached Thaltej Gam, its last stop.")
+  await row.click()
+  await expect(train(page)).toContainText("This train has reached Thaltej Gam, its last stop.")
+  await expect(train(page).getByRole("listitem").last()).toContainText(`2:35${NBSP}pm`)
+  await expect(train(page)).not.toContainText("behind the timetable")
 })
 
 test("on a phone the list of a search is never behind the menu, and the map is there for the other end of a trip", async ({ browser }) => {

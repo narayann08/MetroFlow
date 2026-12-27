@@ -20,7 +20,7 @@ import { clock } from "@/lib/format"
 import { LINES } from "@/lib/metro-lines"
 import type { Late } from "@/lib/metro-measure"
 import { metroPath } from "@/lib/metro-link"
-import { placeInRun, trainRun, type TrainRun, waitingRun } from "@/lib/metro-run"
+import { endedRun, placeInRun, trainRun, type TrainRun, waitingRun } from "@/lib/metro-run"
 import { everyOfTrain, isAboutTrain } from "@/lib/metro-trip"
 import { cn } from "@/lib/utils"
 
@@ -40,7 +40,7 @@ function look(trainId: string, late: number, before: Seen | null): Seen {
   const moment = new Date()
   const run = trainRun(trainId, moment, late) ?? waitingRun(trainId, moment)
   const isAtEnd = run !== null && run.train.isStopped && run.at === run.stops.length - 1
-  return { run: run ?? before?.run ?? null, isOver: run === null || isAtEnd, moment }
+  return { run: run ?? before?.run ?? endedRun(trainId, moment), isOver: run === null || isAtEnd, moment }
 }
 
 /** Where the train is, in words and drawn: on the way from the stop at the left to the one at the right. */

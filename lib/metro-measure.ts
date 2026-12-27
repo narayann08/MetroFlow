@@ -8,7 +8,7 @@
 
 // relative paths, not "@/": the metro tests run without that shortcut
 import type { LineId } from "./metro-lines"
-import { trainRun, waitingRun } from "./metro-run"
+import { endedRun, trainRun, waitingRun } from "./metro-run"
 import { besideTrack } from "./metro-trains"
 import { INTERCHANGE_STATIONS, INTERCHANGE_STOP, NORMAL_STOP } from "./metro/segmentTimings"
 import { getDayType } from "./metro/routePlanner"
@@ -94,25 +94,35 @@ export function goesOtherWay(first: Measurement, last: Measurement): boolean {
   return last.seconds - first.seconds > 1.5 * passed + 90
 }
 
+function isAtLastStop({ stations }: TrainSchedule, here: Place): boolean {
+  const { offKm, share } = besideTrack(stations.at(-2)!, stations.at(-1)!, [here.lat, here.lon])
+  return offKm <= NEAR_KM && share > 1 - AT_END
+}
+
 export interface TrainHere {
   id: string
   line: LineId
   towards: string
+  /** 0 at its last stop: a train stands there for a while, so nobody can tell whether it came late. */
   seconds: number
+  isAtEnd: boolean
 }
 
 /** The trains in which this phone can be: the likeliest one to each end of the line, those closest to the timetable first. */
 export function trainsHere(here: Place, moment: Date): TrainHere[] {
   const dayType = getDayType(new Date(`${dayOfTrains(moment)}T12:00:00Z`))
-  const perEnd = new Map<string, TrainHere>()
+  const perEnd = new Map<string, TrainHere & { off: number }>()
   for (const train of trainSchedules) {
     if (train.dayType && train.dayType !== dayType) continue
-    const seconds = lateIn(train, here, moment)
+    const late = lateIn(train, here, moment)
+    if (late === null) continue
+    const off = Math.abs(late)
     const end = train.stations[train.stations.length - 1]
-    const best = perEnd.get(end)
-    if (seconds === null || (best && Math.abs(best.seconds) <= Math.abs(seconds))) continue
-    const run = trainRun(train.id, moment, seconds) ?? waitingRun(train.id, moment)
-    if (run) perEnd.set(end, { id: train.id, line: run.train.line, towards: run.stops[run.stops.length - 1].station.name, seconds })
+    if ((perEnd.get(end)?.off ?? Infinity) <= off) continue
+    const isAtEnd = late >= 0 && isAtLastStop(train, here)
+    const seconds = isAtEnd ? 0 : late
+    const run = trainRun(train.id, moment, seconds) ?? waitingRun(train.id, moment) ?? (isAtEnd ? endedRun(train.id, moment) : null)
+    if (run) perEnd.set(end, { id: train.id, line: run.train.line, towards: run.stops[run.stops.length - 1].station.name, seconds, isAtEnd, off })
   }
-  return [...perEnd.values()].sort((a, b) => Math.abs(a.seconds) - Math.abs(b.seconds))
+  return [...perEnd.values()].sort((a, b) => a.off - b.off).map(({ id, line, towards, seconds, isAtEnd }) => ({ id, line, towards, seconds, isAtEnd }))
 }

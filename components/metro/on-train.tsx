@@ -48,7 +48,7 @@ export function FindMyTrain({ trainsHere, onTrain }: FindMyTrainProps) {
               <button type="button" className="row group" onClick={() => onTrain({ trainId: train.id, seconds: train.seconds, seen: timeIst(found!.moment), isOwn: true })}>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold group-hover:text-accent">{text.ride(text.lines[train.line], text.ends(train.towards))}</span>
-                  <span className="readout block text-sm text-soft">{text.late(Math.round(train.seconds / 60))}</span>
+                  <span className="readout block text-sm text-soft">{train.isAtEnd ? text.reachedEnd(text.ends(train.towards)) : text.late(Math.round(train.seconds / 60))}</span>
                 </span>
                 <ChevronRight aria-hidden />
               </button>
