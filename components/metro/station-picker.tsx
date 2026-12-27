@@ -10,16 +10,12 @@ import { SearchField } from "@/components/ui/search-field"
 import { usePlaces } from "@/hooks/use-places"
 import { useRecentStations } from "@/hooks/use-recent"
 import { useText } from "@/hooks/use-text"
+import { find, isPlace, lookFor } from "@/lib/find"
 import { LINES } from "@/lib/metro-lines"
-import { matchedPlace, matchingStations, searchStations } from "@/lib/metro-search"
+import { matchedPlace, matchingStations } from "@/lib/metro-search"
 import { stations, type Station } from "@/lib/metro/metroData"
 import type { Place } from "@/lib/places"
 import { type Found, withoutSpaces } from "@/lib/search"
-import { withInitials } from "@/lib/spelling"
-
-const MOST_PLACES = 12
-const MOST_LIKELY = 8 // of what is only spelled like it
-const FEW = 3 // with fewer places than this, something else may have been meant
 
 /** A place that was chosen: its station is the one nearest to it. */
 export interface ChosenPlace extends Pick<Place, "name" | "lat" | "lon"> {
@@ -48,33 +44,25 @@ export function StationPicker({ value, onChange, ...field }: StationPickerProps)
   const places = usePlaces()
   const [recent, addRecent] = useRecentStations()
 
-  function search(query: string): Found[] {
-    const isEmpty = withoutSpaces(query) === ""
+  function search(typed: string): Found[] {
     const toPlace = (place: Place): Found => {
       const { station, metres } = places!.stationNear(place)
       return { id: place.id, name: place.name, detail: `${text.name(station)}, ${text.distance(metres)}` }
     }
-    const toStation = (station: Station): Found => {
-      const place = matchedPlace(station, query)
+    /** Beside its name stands why it is in the list, or else its name in the other script. */
+    const toStation = (station: Station, why?: string): Found => {
       const other = text.language === "gu" ? station.name : station.nameGu
-      return { id: station.id, name: text.name(station), detail: isEmpty && recent.includes(station) ? text.recent : (place ?? other), detailLang: !place && text.language !== "gu" ? "gu" : undefined }
+      return { id: station.id, name: text.name(station), detail: why ?? other, detailLang: !why && text.language !== "gu" ? "gu" : undefined }
     }
-    const found = matchingStations(query)
-    const inEnglish = withInitials(query) // "આઈઆઈએમ" is IIM
-    if (found.length === 0 && inEnglish !== query) return search(inEnglish)
-    if (isEmpty) return [...recent, ...found.filter((station) => !recent.includes(station))].map(toStation)
-    const isNamed = (station: Station) => matchedPlace(station, query) === undefined
-    const named = found.filter(isNamed)
-    const foundPlaces = places?.searchPlaces(query, MOST_PLACES) ?? []
-    // The names of places are in English only, so what is typed in Gujarati or Hindi has to be compared by its sound.
-    const isUnsure = found.length === 0 ? foundPlaces.length < FEW : foundPlaces.length === 0 && /[\u0900-\u0aff]/.test(query)
-    const likely = !isUnsure ? [] : places ? places.closestOf(query, MOST_LIKELY) : searchStations(query)
-    // stations of that name, then places, then stations found by something near them. What is only spelled like it comes last, in the same order.
-    const order = (item: Station | Place) => ("kind" in item ? 1 : isNamed(item) ? 0 : 2)
-    const all = [...new Set([...named, ...foundPlaces, ...found, ...[...likely].sort((a, b) => order(a) - order(b))])]
+    if (withoutSpaces(typed) === "") {
+      const others = matchingStations("").filter((station) => !recent.includes(station))
+      return [...recent.map((station) => toStation(station, text.recent)), ...others.map((station) => toStation(station))]
+    }
+    const query = lookFor(typed)
+    const all = find(query, places)
     // a railway station has the name of the metro station in front of it: once is enough
-    const names = new Set(all.flatMap((item) => ("kind" in item ? [] : withoutSpaces(item.name))))
-    return all.flatMap((item) => (!("kind" in item) ? toStation(item) : names.has(withoutSpaces(item.name)) ? [] : toPlace(item)))
+    const names = new Set(all.flatMap((item) => (isPlace(item) ? [] : withoutSpaces(item.name))))
+    return all.flatMap((item) => (!isPlace(item) ? toStation(item, matchedPlace(item, query)) : names.has(withoutSpaces(item.name)) ? [] : toPlace(item)))
   }
 
   function choose(id: string | null) {

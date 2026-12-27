@@ -48,10 +48,12 @@ export function stationNear(place: Place): NearStation {
 const STARTS = PLACES.map((place) => ({ place, starts: wordStarts(place.name), words: place.words ? wordStarts(place.words) : [] }))
 type Entry = (typeof STARTS)[number]
 
-/** From the best match to the weakest. */
+/** From the best match to the weakest. Several places can have the same name: "Civil Hospital" is first of all the big one, and "Vastrapur" the part of the city, not the small railway station. */
 const MATCHES: ((entry: Entry, typed: string) => boolean)[] = [
-  ({ starts }, typed) => starts[0] === typed,
+  ({ starts, place }, typed) => place.words !== null && starts[0] === typed,
+  ({ starts, place }, typed) => (place.kind === "area" || place.kind === "homes") && starts[0] === typed,
   ({ starts, place }, typed) => place.words !== null && starts[0].startsWith(typed),
+  ({ starts }, typed) => starts[0] === typed,
   ({ starts, words }, typed) => words.length > 0 && (isInside(starts, typed) || isInside(words, typed)),
   ({ starts }, typed) => starts[0].startsWith(typed),
   ({ starts }, typed) => isInside(starts, typed),
@@ -76,9 +78,17 @@ export function searchPlaces(query: string, most: number): Place[] {
     .map(({ place }) => place)
 }
 
-/** For when nothing matches as typed: the stations and places with the closest spelling, a station first when both are equally close. */
+/**
+ * In wrong letters: the name of a place counts for less than that of a station ("gurukool" is Gurukul Road), and
+ * the name of something near a station for less than the place itself.
+ */
+const PLACE_BEHIND = 1.3
+const NEAR_BEHIND = 3
+
+/** For when nothing matches as typed: the stations and places with the closest spelling. */
 export function closestOf(query: string, most: number): (Station | Place)[] {
-  return closest(query, [...matchingStations(""), ...PLACES], (item) => ("kind" in item ? [item.name, item.words ?? ""] : namesOf(item))).slice(0, most)
+  const behind = (item: Station | Place, name: string) => ("kind" in item ? (name === item.name ? PLACE_BEHIND : 0) : item.aliases?.includes(name) ? NEAR_BEHIND : 0)
+  return closest(query, [...matchingStations(""), ...PLACES], (item) => ("kind" in item ? [item.name, item.words ?? ""] : namesOf(item)), behind).slice(0, most)
 }
 
 export interface NearPlace extends NearStation {

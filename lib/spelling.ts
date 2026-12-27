@@ -7,7 +7,7 @@
  * Hindi is also tried in Latin letters, because the names of places have only those.
  */
 
-import { withoutSpaces, wordsOf } from "./search"
+import { simplify, withoutSpaces, wordsOf } from "./search"
 
 /** Every Gujarati letter by its sound in English: the independent vowels, their signs, and the consonants. */
 const VOWELS: Record<string, string> = {
@@ -51,6 +51,33 @@ export const withInitials = (text: string) =>
     .split(" ")
     .map((word) => (ONLY_LETTERS.test(inGujarati(word)) ? inGujarati(word).replace(new RegExp(LETTER, "g"), (letter) => LETTERS[letter]) : word))
     .join(" ")
+
+/**
+ * Words that say what something is. English has other words for them, so their sound leads nowhere, or to a
+ * wrong place: "રેલવે સ્ટેશન" is in the name of only one metro station, and that isn't the one at Ahmedabad's.
+ */
+const MEANINGS = new Map(
+  Object.entries({
+    ...{ "railway station": ["રેલવે સ્ટેશન", "रेलवे स्टेशन"], station: ["સ્ટેશન", "स्टेशन"], junction: ["જંકશન", "जंक्शन"], "bus stand": ["બસ સ્ટેન્ડ", "बस स्टैंड", "बस अड्डा"] },
+    ...{ airport: ["હવાઈ મથક", "હવાઈમથક", "हवाई अड्डा", "हवाईअड्डा"], "science city": ["સાયન્સ સિટી", "સાયન્સ સીટી", "साइंस सिटी", "साइन्स सिटी"] },
+    ...{ ashram: ["આશ્રમ", "आश्रम"], ahmedabad: ["અમદાવાદ", "अहमदाबाद"], memnagar: ["મેમનગર", "मेमनगर"] },
+  }).flatMap(([meaning, words]) => words.map((word) => [simplify(word), meaning] as const)),
+)
+
+/** With such a word in it, all of it in English letters: "કાલુપુર રેલવે સ્ટેશન" is "kalupur railway station". Otherwise as it is. */
+export function translated(text: string): string {
+  const words = text.trim().split(/\s+/)
+  const english: string[] = []
+  let isAny = false
+  for (let i = 0; i < words.length; i++) {
+    const two = MEANINGS.get(simplify(words.slice(i, i + 2).join(" ")))
+    const meaning = two ?? MEANINGS.get(simplify(words[i]))
+    english.push(meaning ?? inLatin(words[i]))
+    if (meaning) isAny = true
+    if (two) i++
+  }
+  return isAny ? english.join(" ") : text
+}
 
 /** Gujarati names have no fixed English spelling. Each of these is one sound that is written in several ways. */
 const SAME_SOUND: [RegExp, string][] = [
@@ -144,11 +171,11 @@ function readName(name: string) {
 
 const lowest = (scores: number[]) => Math.min(...scores, Infinity)
 
-/** The items whose names are closest to what was typed, the closest first. */
-export function closest<T>(query: string, items: T[], namesOf: (item: T) => string[]): T[] {
-  const best = (scoreOf: (name: string) => number) =>
+/** The items whose names are closest to what was typed, the closest first. `behind` puts a name further back, by that many wrong letters. */
+export function closest<T>(query: string, items: T[], namesOf: (item: T) => string[], behind: (item: T, name: string) => number = () => 0): T[] {
+  const best = (scoreOf: (name: string) => number, share = 1) =>
     items
-      .map((item) => ({ item, score: lowest(namesOf(item).map(scoreOf)) }))
+      .map((item) => ({ item, score: lowest(namesOf(item).map((name) => scoreOf(name) + share * behind(item, name))) }))
       .filter(({ score }) => score < Infinity)
       .sort((a, b) => a.score - b.score) // keeps the order among equals
       .map(({ item }) => item)
@@ -164,13 +191,15 @@ export function closest<T>(query: string, items: T[], namesOf: (item: T) => stri
   if (byName.length > 0) return byName
 
   // "Bopal gam", "Nirma college gate": the names with the most of the words. A word counts for
-  // one, and for less the more of its letters are wrong.
+  // one, and for less the more of its letters are wrong. A general word only decides among equals.
   const tellingWords = (text: string) => wordsOf(text).filter((word) => !GENERAL.has(word))
+  const generalWords = wordsOf(query).filter((word) => GENERAL.has(word))
   const words = [...tellingWords(query), ...(isEnglish ? [] : tellingWords(inEnglish))]
   const enough = Math.max(tellingWords(query).filter((word) => word.length >= MIN_LETTERS).length / 2, 1)
   return best((name) => {
     const real = readName(name).words
     const found = words.map((word) => lowest(real.map((other) => misspelledBy(word, other)))).filter((wrong) => wrong < Infinity)
-    return found.length < enough ? Infinity : -found.reduce((sum, wrong) => sum + 1 / (1 + wrong), 0)
-  })
+    const alsoThere = generalWords.filter((word) => real.includes(word)).length
+    return found.length < enough ? Infinity : -found.reduce((sum, wrong) => sum + 1 / (1 + wrong), alsoThere / 10)
+  }, 1 / 100)
 }
