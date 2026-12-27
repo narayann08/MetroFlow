@@ -723,6 +723,10 @@ test("only this website's own pages may ask for the position", async ({ request 
   expect((await request.get("/")).headers()["permissions-policy"]).toContain("geolocation=(self)")
 })
 
+test("nobody can let the server resize pictures", async ({ request }) => {
+  expect((await request.get("/_next/image?url=%2Fopengraph-image.png&w=640&q=75")).status()).toBe(404)
+})
+
 test("before anything is chosen, the panel has all four lines at this hour", async ({ page }) => {
   await prepare(page)
   await page.goto("/")

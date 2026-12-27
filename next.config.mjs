@@ -14,7 +14,7 @@ const contentSecurityPolicy = [
   // Next.js starts each page with small inline scripts. The dev server also needs eval.
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org",
+  "img-src 'self' data: https://tile.openstreetmap.org",
   "font-src 'self'",
   `connect-src 'self'${isDev ? " ws:" : ""}`,
   "object-src 'none'",
@@ -38,6 +38,8 @@ const nextConfig = {
   allowedDevOrigins: ownAddresses,
   poweredByHeader: false,
   devIndicators: false, // its button would lie on the menu of a phone; errors are still shown
+  // The site doesn't use Next.js's own pictures. Without this, anybody could let the server resize some at /_next/image.
+  images: { unoptimized: true },
   // Keeps Next.js from writing extra files of its own into the project
   agentRules: false,
   experimental: { agentUpgrade: false },
