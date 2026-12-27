@@ -49,6 +49,7 @@ It then takes from a few days to some weeks until the pages show up. Search Cons
 | Fares | When GMRC changes them | `lib/metro/fareData.ts` |
 | A match or a festival with other trains | When GMRC announces it, often only the day before | `lib/special-days.ts` |
 | Public holidays | Once a year. The list ends with 2027 | `lib/holidays.ts` |
+| The two actions that GitHub runs, `checkout` and `setup-node` | Now and then, or when GitHub warns about an old one | The long number and the version behind it in `.github/workflows/` |
 
 Type GMRC's new times into the test first. `npm test` then names every train that is different.
 
