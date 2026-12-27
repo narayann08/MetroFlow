@@ -835,8 +835,23 @@ async function phoneWithFinger(browser: Browser) {
     const { x, y, width, height } = (await thing.boundingBox())!
     return { x: x + width / 2, y: y + height / 2 }
   }
+  /** Moves one finger over the map in small steps, and rests at the end so the map doesn't glide on. The map must come along. */
+  const drag = async (from: { x: number; y: number }, x: number, y: number) => {
+    const station = stationOnMap(page, "Old High Court")
+    const before = await middleOf(station)
+    await send("touchStart", [from])
+    for (let step = 1; step <= 4; step++) await send("touchMove", [{ x: from.x + (x * step) / 4, y: from.y + (y * step) / 4 }])
+    await page.waitForTimeout(150)
+    await send("touchMove", [{ x: from.x + x, y: from.y + y }])
+    await send("touchEnd", [])
+    const after = await middleOf(station)
+    expect(Math.hypot(after.x - before.x - x, after.y - before.y - y)).toBeLessThan(3)
+  }
   return {
     page,
+    send,
+    middleOf,
+    drag,
     down: async (thing: Locator) => send("touchStart", [await middleOf(thing)]),
     slideTo: async (thing: Locator) => send("touchMove", [await middleOf(thing)]),
     up: () => send("touchEnd", []),
@@ -880,9 +895,57 @@ test("on a phone, a finger that rests on the map gets the names there, and a tap
   await up()
   await expect(name).toHaveText("Mahatma Mandir") // it stays, and nothing has opened yet
   await expect(page).toHaveURL(/:\d+\/$/)
+  await expect(page.getByRole("button", { name: "Reset view" })).toHaveCount(0) // the map has stayed where it was
   await tap(name)
   await expect(board(page, "Mahatma Mandir")).toBeVisible()
   await expect(name).toHaveCount(0)
+  await page.close()
+})
+
+test("on a phone, one finger moves the map, and opens nothing on its way", async ({ browser }) => {
+  const { page, middleOf, drag, down, up } = await phoneWithFinger(browser)
+  const station = stationOnMap(page, "Old High Court")
+  const name = map(page).locator(".mf-finger-label")
+
+  await drag(await middleOf(station), 70, 40) // it starts on a station, which must not open
+  await drag({ x: 180, y: 250 }, -40, -60) // upwards the page would scroll
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await expect(name).toHaveCount(0)
+  await expect(page).toHaveURL(/:\d+\/$/)
+  await page.getByRole("button", { name: "Reset view" }).tap()
+  await expect(page.getByRole("button", { name: "Reset view" })).toHaveCount(0)
+
+  // a name that a finger called up is a button: it doesn't move the map, which still moves after that
+  await down(station)
+  await expect(name).toHaveText("Old High Court")
+  await up()
+  await down(name)
+  await up()
+  await expect(board(page, "Old High Court")).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await drag({ x: 180, y: 250 }, 50, -30)
+  await page.close()
+})
+
+test("on a phone, two fingers zoom the map, and one finger moves it after that", async ({ browser }) => {
+  const { page, send, middleOf, drag, up, tap } = await phoneWithFinger(browser)
+  const station = stationOnMap(page, "Old High Court")
+  const far = async () => {
+    const [a, b] = [await middleOf(station), await middleOf(stationOnMap(page, "Paldi"))]
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+  const before = await far()
+  const fingers = (apart: number) => [{ x: 180 - apart, y: 230 }, { x: 180 + apart, y: 230 }]
+  await send("touchStart", fingers(30))
+  for (const apart of [40, 55, 70, 90]) await send("touchMove", fingers(apart))
+  await up()
+  await expect.poll(far).toBeGreaterThan(before * 2)
+  await drag({ x: 180, y: 250 }, 40, 20)
+  await page.getByRole("button", { name: "Reset view" }).tap()
+  await expect.poll(far).toBeLessThan(before * 1.1)
+  await page.waitForTimeout(500) // two taps in a row would zoom in
+  await tap(station)
+  await expect(board(page, "Old High Court")).toBeVisible()
   await page.close()
 })
 

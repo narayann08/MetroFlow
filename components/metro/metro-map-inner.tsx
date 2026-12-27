@@ -527,8 +527,6 @@ export default function MetroMapInner({
         minZoom={isWide() ? 10 : 9}
         maxZoom={MAX_ZOOM}
         scrollWheelZoom={false}
-        // one finger scrolls the page past the map; two fingers move and zoom it
-        dragging={!window.matchMedia("(pointer: coarse)").matches}
         trackResize={false} // see Framing
         attributionControl={false}
         zoomControl={false}

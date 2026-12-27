@@ -6,7 +6,9 @@
  * it. Slide on, and the next one does. The name stays when the finger is gone, and a tap on it
  * opens the station or the train.
  *
- * A short tap on the map still opens what is under it (Taps in metro-map-inner.tsx).
+ * A finger that moves at once moves the map: Leaflet does that, and hears of a finger from here
+ * only when it neither rests nor lies on a name. A short tap on the map still opens what is under
+ * it (Taps in metro-map-inner.tsx).
  */
 
 import L from "leaflet"
@@ -19,8 +21,8 @@ import { useText } from "@/hooks/use-text"
 import { escapeHtml } from "@/lib/format"
 import { stations } from "@/lib/metro/metroData"
 
-const HOLD_MS = 250 // a shorter touch is a tap
-const MOVED = 10 // this many pixels before that, and it scrolls the page
+const HOLD_MS = 400 // a shorter touch is a tap
+const MOVED = 10 // this many pixels before that, and it moves the map
 const REFRESH_MS = 1000 // the trains move on
 const FINGER = 34 // how much a finger hides around the point it touches
 
@@ -38,7 +40,6 @@ export function FingerLabel({
   const open = useEffectEvent(({ kind, id }: NonNullable<Meant>) => (kind === "train" ? onSelectTrain(id) : onSelect(id)))
 
   useEffect(() => {
-    if (map.dragging.enabled()) return // one finger moves the map there
     const container = map.getContainer()
     const label = L.tooltip({ className: "mf-tooltip mf-map-label mf-finger-label", opacity: 1, direction: "center" })
     let shown: Meant = null
@@ -100,11 +101,14 @@ export function FingerLabel({
       isOnLabel = false
     }
 
-    const onStart = ({ touches, target }: TouchEvent) => {
+    const onStart = (event: TouchEvent) => {
+      const { touches, target } = event
       endTouch()
       isOnLabel = touches.length === 1 && target instanceof Element && target.closest(".mf-finger-label") !== null
-      if (!isOnLabel) hide()
-      if (touches.length > 1 || (target instanceof Element && target.closest(".leaflet-control"))) return // two fingers move the map
+      // the name is a button. Leaflet would also wait for the end of a touch on it, and miss that if the name goes away.
+      if (isOnLabel) event.stopPropagation()
+      else hide()
+      if (touches.length > 1 || (target instanceof Element && target.closest(".leaflet-control"))) return // two fingers zoom the map
       const [touch] = touches
       start = touch
       if (isOnLabel) return
@@ -115,10 +119,12 @@ export function FingerLabel({
     }
     const onMove = (event: TouchEvent) => {
       const [touch] = event.touches
-      if (isHeld) {
-        event.preventDefault() // the page stays where it is
-        nameAt(touch)
-      } else if (start && Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) > MOVED) endTouch()
+      if (start && !isHeld && Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) > MOVED) endTouch()
+      if (!start) return // Leaflet moves the map
+      event.stopPropagation()
+      if (!isHeld) return
+      event.preventDefault() // the page stays where it is
+      nameAt(touch)
     }
     const onEnd = (event: TouchEvent) => {
       if (isHeld || isOnLabel) event.preventDefault() // no click follows
@@ -140,7 +146,7 @@ export function FingerLabel({
     }
 
     const refresh = window.setInterval(() => shown?.kind === "train" && draw(), REFRESH_MS)
-    container.addEventListener("touchstart", onStart, { passive: true })
+    container.addEventListener("touchstart", onStart, { passive: true, capture: true }) // before Leaflet
     container.addEventListener("touchmove", onMove, { passive: false })
     container.addEventListener("touchend", onEnd, { passive: false })
     container.addEventListener("touchcancel", onCancel)
@@ -151,7 +157,7 @@ export function FingerLabel({
       endTouch()
       hide()
       window.clearInterval(refresh)
-      container.removeEventListener("touchstart", onStart)
+      container.removeEventListener("touchstart", onStart, { capture: true })
       container.removeEventListener("touchmove", onMove)
       container.removeEventListener("touchend", onEnd)
       container.removeEventListener("touchcancel", onCancel)
