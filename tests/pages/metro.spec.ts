@@ -847,11 +847,31 @@ async function phoneWithFinger(browser: Browser) {
     const after = await middleOf(station)
     expect(Math.hypot(after.x - before.x - x, after.y - before.y - y)).toBeLessThan(3)
   }
+  /** Until the map has stopped: Leaflet takes no finger while a zoom settles, and one that comes down while it glides misses the station. */
+  const still = async () => {
+    await expect(map(page).locator(".leaflet-zoom-anim")).toHaveCount(0)
+    let before = { x: NaN, y: NaN }
+    const isStill = async () => {
+      const now = await middleOf(stationOnMap(page, "Old High Court"))
+      const isSame = now.x === before.x && now.y === before.y
+      before = now
+      return isSame
+    }
+    await expect.poll(isStill, { intervals: [200] }).toBe(true)
+  }
+  const reset = async () => {
+    const button = page.getByRole("button", { name: "Reset view" })
+    await button.tap()
+    await expect(button).toHaveCount(0)
+    await still()
+  }
   return {
     page,
     send,
     middleOf,
     drag,
+    still,
+    reset,
     down: async (thing: Locator) => send("touchStart", [await middleOf(thing)]),
     slideTo: async (thing: Locator) => send("touchMove", [await middleOf(thing)]),
     up: () => send("touchEnd", []),
@@ -903,7 +923,7 @@ test("on a phone, a finger that rests on the map gets the names there, and a tap
 })
 
 test("on a phone, one finger moves the map, and opens nothing on its way", async ({ browser }) => {
-  const { page, middleOf, drag, down, up } = await phoneWithFinger(browser)
+  const { page, middleOf, drag, reset, down, up } = await phoneWithFinger(browser)
   const station = stationOnMap(page, "Old High Court")
   const name = map(page).locator(".mf-finger-label")
 
@@ -912,8 +932,7 @@ test("on a phone, one finger moves the map, and opens nothing on its way", async
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await expect(name).toHaveCount(0)
   await expect(page).toHaveURL(/:\d+\/$/)
-  await page.getByRole("button", { name: "Reset view" }).tap()
-  await expect(page.getByRole("button", { name: "Reset view" })).toHaveCount(0)
+  await reset()
 
   // a name that a finger called up is a button: it doesn't move the map, which still moves after that
   await down(station)
@@ -928,7 +947,7 @@ test("on a phone, one finger moves the map, and opens nothing on its way", async
 })
 
 test("on a phone, two fingers zoom the map, and one finger moves it after that", async ({ browser }) => {
-  const { page, send, middleOf, drag, up, tap } = await phoneWithFinger(browser)
+  const { page, send, middleOf, drag, still, reset, up, tap } = await phoneWithFinger(browser)
   const station = stationOnMap(page, "Old High Court")
   const far = async () => {
     const [a, b] = [await middleOf(station), await middleOf(stationOnMap(page, "Paldi"))]
@@ -939,10 +958,11 @@ test("on a phone, two fingers zoom the map, and one finger moves it after that",
   await send("touchStart", fingers(30))
   for (const apart of [40, 55, 70, 90]) await send("touchMove", fingers(apart))
   await up()
-  await expect.poll(far).toBeGreaterThan(before * 2)
+  await still()
+  expect(await far()).toBeGreaterThan(before * 2)
   await drag({ x: 180, y: 250 }, 40, 20)
-  await page.getByRole("button", { name: "Reset view" }).tap()
-  await expect.poll(far).toBeLessThan(before * 1.1)
+  await reset()
+  expect(await far()).toBeLessThan(before * 1.1)
   await page.waitForTimeout(500) // two taps in a row would zoom in
   await tap(station)
   await expect(board(page, "Old High Court")).toBeVisible()
