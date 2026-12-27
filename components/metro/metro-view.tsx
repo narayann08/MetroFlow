@@ -68,6 +68,8 @@ const stationOf = (id: string | null) => (id ? stations[id] : null)
 const NO_TRAINS = new Set<string>()
 /** For how many minutes a link still says how late its train is. */
 const LATE_HOLDS = 60
+/** So many minutes the clocks of two phones can be apart. */
+const CLOCKS_DIFFER = 5
 /** From here on, whoever looks at a station or the daily trip wants to know about tomorrow too. Earlier, only when its next train is one of tomorrow. */
 const EVENING = "22:00"
 /** After a match the last trains run past midnight, so until here the note about the day before stays. */
@@ -83,6 +85,10 @@ export function MetroView() {
   const { link, open, adjust, switchView } = useMetroLink()
   const { view, when, train, topic } = link
   const [station, from, to] = [stationOf(link.station), stationOf(link.from), stationOf(link.to)]
+  /** The station that was looked at last, for the fares in the guide. */
+  const [lookedAt, setLookedAt] = useState("old_high_court")
+  const looked = link.station ?? link.from
+  if (looked && looked !== lookedAt) setLookedAt(looked)
   const [commute] = useCommute()
   const [recentStations] = useRecentStations()
   const recentTrips = useRecentTrips()
@@ -103,7 +109,8 @@ export function MetroView() {
   const [riding, setRiding] = useState<string | null>(null)
   const [measured, setMeasured] = useState<Late | null>(null)
   const { late: sent } = link
-  const isRecent = sent !== null && now !== null && sent.date === today && minutesUntil(now, sent.time) <= LATE_HOLDS
+  const sentAgo = sent !== null && now !== null && sent.date === today ? minutesUntil(now, sent.time) : null
+  const isRecent = sentAgo !== null && sentAgo >= -CLOCKS_DIFFER && sentAgo <= LATE_HOLDS
   /** How late the open train is: by this phone, or by the one of whoever sent the link. */
   const late = useMemo((): Late | null => {
     if (measured?.trainId === train) return measured
@@ -150,7 +157,7 @@ export function MetroView() {
     [times, today, now],
   )
 
-  const { content, plan, showAnswer, remember } = usePanelMoves([view, link.station, link.from, link.to, train, topic].join(), times !== null)
+  const { content, plan, showAnswer, toTop, remember } = usePanelMoves([view, link.station, link.from, link.to, train, topic].join(), times !== null)
   /** For the tab of the browser, its history and bookmarks. */
   const name =
     view === "trains" ? station && text.name(station) : view === "trip" ? from && to && text.fareOfTrip(text.name(from), text.name(to)) : view === "guide" ? topic && text.topics[topic].title : text.commuteTitle
@@ -169,6 +176,12 @@ export function MetroView() {
     setMeasured(found)
     plan("answer", true)
     open({ ...link, train: id, late: null })
+  }
+
+  /** After "Stop measuring" the same train, opened again, measures only when it is asked to. */
+  function tellLate(found: Late | null) {
+    setMeasured(found)
+    if (!found) setRiding(null)
   }
 
   /** Back to the station or the trip, just as it was left. */
@@ -255,6 +268,7 @@ export function MetroView() {
     setFocusOn(null)
     plan("top")
     switchView(next)
+    if (next === view) toTop() // when it is at its start already, nothing changes that would do it
   }
 
   function openTopic(next: Topic | null) {
@@ -286,7 +300,7 @@ export function MetroView() {
     }
     if (!times || !today || !now) return <AnswerLoading />
     if (view === "commute") return <times.CommutePanel date={today} time={now} onTrip={openTrip} />
-    if (view === "guide") return <times.GuidePanel key={topic} topic={topic} today={today} station={link.station ?? "old_high_court"} onTopic={openTopic} onStation={leadTo} />
+    if (view === "guide") return <times.GuidePanel key={topic} topic={topic} today={today} station={lookedAt} onTopic={openTopic} onStation={leadTo} />
     if (view === "trains" && station) {
       return (
         <times.StationPanel
@@ -349,7 +363,8 @@ export function MetroView() {
         {view === "trip" && (hasTrip ? text.fareOfTrip(text.name(from), text.name(to)) : tripHint)}
       </p>
       <div ref={content} className="@container space-y-4">
-        {times && train && <times.TrainPanel key={train} trainId={train} late={late} onLate={setMeasured} isRiding={riding === train} backLabel={backLabel} onBack={closeTrain} onStation={leadTo} />}
+        {train && !times && <AnswerLoading />}
+        {times && train && <times.TrainPanel key={train} trainId={train} late={late} onLate={tellLate} isRiding={riding === train} backLabel={backLabel} onBack={closeTrain} onStation={leadTo} />}
         {/* hidden, not gone: on the way back it is as it was */}
         <div hidden={train !== null} className="space-y-4">
           {view === "trains" && (
@@ -406,8 +421,8 @@ export function MetroView() {
           <button type="button" className="link" onClick={() => openTopic("about")}>
             {text.allSources}
           </button>
-          {/* these pages are in English only */}
-          {text.language === "en" && (
+          {/* these pages are in English only, and need the internet */}
+          {text.language === "en" && !isOffline && (
             <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 pointer-coarse:gap-y-3">
               <Link href="/stations" prefetch={false} className="link">
                 All stations

@@ -49,11 +49,13 @@ export function ShareLink({ path, thing, message }: { path: string; thing: strin
         {state === "copied" ? text.copied : canSend ? text.share(thing) : text.copyLink(thing)}
       </button>
       <span className="sr-only" role="status">
-        {state === "copied" ? text.copied : ""}
+        {state === "copied" ? text.copied : state === "failed" ? text.copyFailed : ""}
       </span>
       {state === "failed" && (
         <div className="space-y-1">
-          <p className="text-sm text-warning">{text.copyFailed}</p>
+          <p className="text-sm text-warning" aria-hidden>
+            {text.copyFailed}
+          </p>
           <input
             readOnly
             value={`${window.location.origin}${path}`}

@@ -27,8 +27,9 @@ const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
-  // OpenStreetMap asks to see which site its map tiles are shown on, so not "no-referrer"
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // OpenStreetMap asks to see which site its map tiles are shown on, so not "no-referrer". But only the site:
+  // the rest of the address holds the stations that somebody looks up, and the count of the visits needn't see them.
+  { key: "Referrer-Policy", value: "strict-origin" },
   // geolocation: only for our own page, for "Nearest station". The browser still asks first.
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
 ]

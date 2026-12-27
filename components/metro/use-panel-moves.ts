@@ -75,6 +75,7 @@ export function usePanelMoves(shown: string, isReady: boolean) {
     },
     /** What is chosen is there already. */
     showAnswer: () => make("answer"),
+    toTop: () => make("top"),
     /** The place to come back to. */
     remember: () => {
       const panel = content.current?.closest("[data-panel]")

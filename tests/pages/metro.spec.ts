@@ -440,9 +440,8 @@ test("a trip can start at the nearest station", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "Start at the nearest station" })).toHaveCount(0)
 })
 
-test("a trip that is chosen before the timetable has arrived still comes into view with it", async ({ page }) => {
-  await prepare(page)
-  await page.setViewportSize({ width: 375, height: 420 }) // so low that the answer is out of sight at first
+/** The timetable stays away until this is called. */
+async function holdTimetable(page: Page): Promise<() => void> {
   let bringTimetable = () => {}
   const isWanted = new Promise<void>((resolve) => (bringTimetable = resolve))
   await page.route("**/_next/static/chunks/*.js", async (route) => {
@@ -450,6 +449,23 @@ test("a trip that is chosen before the timetable has arrived still comes into vi
     if ((await file.text()).includes("stationTimes")) await isWanted
     await route.fulfill({ response: file })
   })
+  return bringTimetable
+}
+
+test("a link to a train doesn't open an empty panel while the timetable is on its way", async ({ page }) => {
+  await prepare(page)
+  const bringTimetable = await holdTimetable(page)
+  await page.goto(`/?train=${trainsAt(NOW)[0].id}`)
+  await expect(page.getByLabel("Loading the metro times")).toBeVisible()
+  bringTimetable()
+  await expect(train(page)).toBeVisible()
+  await expect(page.getByLabel("Loading the metro times")).toHaveCount(0)
+})
+
+test("a trip that is chosen before the timetable has arrived still comes into view with it", async ({ page }) => {
+  await prepare(page)
+  await page.setViewportSize({ width: 375, height: 420 }) // so low that the answer is out of sight at first
+  const bringTimetable = await holdTimetable(page)
   await page.goto("/?view=trip")
   await choose(page, "From", "thaltej")
   await choose(page, "To", "paldi")
@@ -507,13 +523,20 @@ test("a phone in a train measures how late it is, and the link takes that along"
   await train(page).getByRole("button", { name: "Stop measuring" }).click()
   await expect(train(page)).toContainText("Placed by the timetable")
   await expect(train(page)).not.toContainText("behind the timetable")
+  // and it doesn't start again by itself when the browser goes back to this train
+  await page.getByRole("button", { name: "Back to all lines" }).click()
+  await expect(train(page)).toHaveCount(0)
+  await page.goBack()
+  await expect(train(page).getByRole("button", { name: "I'm on this train" })).toBeVisible()
 
   // whoever gets the link sees it too, for an hour
   await page.goto(link)
   await expect(train(page)).toContainText(`4${NBSP}min behind the timetable`)
   await expect(train(page)).toContainText(`Measured at 2:40${NBSP}pm by the phone of someone on this train.`)
-  await page.goto(link.replace("T14:40", "T13:30"))
-  await expect(train(page)).toContainText("Placed by the timetable")
+  for (const wrong of ["T13:30", "T23:50"]) { // too long ago, and not yet
+    await page.goto(link.replace("T14:40", wrong))
+    await expect(train(page)).toContainText("Placed by the timetable")
+  }
 })
 
 test("a phone that is not in the train, or has no exact position, measures nothing", async ({ page, context }) => {
@@ -697,8 +720,23 @@ test("after one visit the page also opens without internet, with its times, its 
   await expect(map(page).getByRole("button", { name: / Line/ })).toHaveCount(54)
   await expect(page.getByRole("main")).toContainText("You have no internet. The times, the trips and the trains work without it")
 
+  // these pages aren't kept
+  await expect(page.getByRole("link", { name: "Metro fares" })).toHaveCount(0)
+
   await context.setOffline(false)
   await expect(page.getByRole("main")).not.toContainText("You have no internet")
+  await expect(page.getByRole("link", { name: "Metro fares" })).toBeVisible()
+
+  // whoever comes back to a page that has been open for hours gets it afresh, with the same trip
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+  await page.evaluate(() => Object.assign(window, { isOpenPage: true }))
+  await comeBack()
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => "isOpenPage" in window)).toBe(true)
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 7 * 3_600_000))
+  await Promise.all([page.waitForEvent("load"), comeBack()])
+  expect(await page.evaluate(() => "isOpenPage" in window)).toBe(false)
+  await expect(trip(page, "Thaltej", "Paldi")).toContainText("Next train in about")
   await context.close()
 })
 
@@ -725,6 +763,18 @@ test("a link with an unknown station opens the page as it is", async ({ page }) 
   await prepare(page)
   await page.goto("/?station=no-such-station")
   await expect(page.getByRole("main")).toContainText("Choose a station on the map")
+})
+
+test("other sites, and the count of the visits, never see which stations somebody looks up", async ({ page }) => {
+  await prepare(page)
+  const referrers = new Set<string | undefined>()
+  page.on("request", (request) => void request.allHeaders().then(({ referer }) => referrers.add(referer), () => {}))
+  await page.goto("/?station=paldi")
+  await expect(board(page, "Paldi")).toBeVisible()
+  await expect(map(page).getByRole("button", { name: / Line/ })).toHaveCount(54)
+  const said = [...referrers].filter(Boolean)
+  expect(said.length).toBeGreaterThan(0)
+  expect(said.filter((address) => new URL(address!).search !== "")).toEqual([])
 })
 
 test("only this website's own pages may ask for the position", async ({ request }) => {
@@ -1204,6 +1254,21 @@ test("the guide has the fares, and leads to stations", async ({ page }) => {
   await choose(page, "From", "paldi")
   await choose(page, "To", "thaltej")
   await expect(page.getByRole("status").filter({ hasText: "Paldi to Thaltej" })).toContainText("₹15₹13.50 with a card")
+  // they start at the station that was looked at last
+  await page.goto("/?station=motera_stadium")
+  await expect(board(page, "Motera Stadium")).toBeVisible()
+  await menu(page, "Guide").click()
+  await page.getByRole("button", { name: /^Fares/ }).click()
+  await expect(field(page, "From")).toHaveValue("Motera Stadium")
+  // the open stop of the menu pressed again leads to its start, also when that is open already
+  await menu(page, "Guide").click()
+  const topics = page.getByRole("button", { name: /^Fares/ })
+  const panel = page.locator("[data-panel]")
+  await page.setViewportSize({ width: 1100, height: 400 })
+  await panel.evaluate((element) => element.scrollTo(0, 300))
+  await expect(topics).not.toBeInViewport()
+  await menu(page, "Guide").click()
+  await expect(topics).toBeInViewport()
   await page.goto("/?guide=changing")
   await page.getByRole("region", { name: "Changing trains" }).getByRole("button", { name: /GNLU/ }).click()
   await expect(board(page, "GNLU")).toBeVisible()

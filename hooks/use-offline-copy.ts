@@ -1,7 +1,7 @@
 /**
  * use-offline-copy.ts: keeps a copy of the page on the device, so that it opens without
  * internet the next time. public/sw.js does the keeping. This tells it which files the page uses,
- * once all of them are here.
+ * once all of them are here. And a page that has been open for hours is loaded afresh.
  */
 
 import { useEffect, useSyncExternalStore } from "react"
@@ -25,8 +25,28 @@ async function keepCopy() {
   active?.postMessage({ keep: ownFiles() })
 }
 
+const OLD_MS = 6 * 3_600_000
+
+/**
+ * On the home screen the page can stay open for weeks, and would keep its old timetable as long. So whoever
+ * comes back to it after some hours gets it afresh. The address has what was chosen, and the kept copy is
+ * there if the internet fails.
+ */
+function useFreshPage() {
+  useEffect(() => {
+    const opened = Date.now()
+    const onReturn = () => {
+      const isOld = Date.now() - opened > OLD_MS
+      if (isOld && document.visibilityState === "visible" && navigator.onLine && navigator.serviceWorker?.controller) window.location.reload()
+    }
+    document.addEventListener("visibilitychange", onReturn)
+    return () => document.removeEventListener("visibilitychange", onReturn)
+  }, [])
+}
+
 /** `isReady`: the timetable has arrived. */
 export function useOfflineCopy(isReady: boolean) {
+  useFreshPage()
   useEffect(() => {
     // not in the dev server, whose files change all the time
     if (!isReady || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return

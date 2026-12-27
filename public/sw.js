@@ -13,7 +13,9 @@
 
 const CACHE = "metro"
 const PAGE = "/"
+const OUTDATED = "/outdated" // kept beside the copy once a newer version of the site is online
 const PATIENCE_MS = 4000 // with a signal too weak to load the page, the copy is there after this
+const PATIENCE_OUTDATED_MS = 10_000 // or whoever has a slow connection would see the old copy for ever
 
 self.addEventListener("install", () => self.skipWaiting())
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()))
@@ -23,9 +25,9 @@ async function keep(files) {
   const page = await fetch(PAGE, { cache: "no-cache" })
   if (!page.ok) return
   const html = (await page.clone().text()).replace(/<script[^>]*nomodule[^>]*>/gi, "") // for old browsers, and not among the files
-  const scripts = html.match(/\/_next\/static\/[^"'\\\s]+\.js/g) ?? [] // on Vercel they are one folder deeper than here
-  if (!scripts.every((script) => files.some((file) => file.includes(script)))) return
+  const needed = html.match(/\/_next\/static\/[^"'\\\s]+\.(?:js|css)/g) ?? [] // on Vercel they are one folder deeper than here
   const cache = await caches.open(CACHE)
+  if (!needed.every((path) => files.some((file) => file.includes(path)))) return cache.put(OUTDATED, new Response())
   const missing = await Promise.all(files.map(async (file) => ((await cache.match(file)) ? null : file)))
   await cache.addAll(missing.filter(Boolean))
   await cache.put(PAGE, page)
@@ -44,7 +46,8 @@ const kept = (request) => caches.match(request).catch(() => undefined)
 async function openPage(request) {
   const copy = await kept(PAGE)
   if (!copy) return fetch(request)
-  const tooLong = new Promise((resolve) => setTimeout(() => resolve(copy), PATIENCE_MS))
+  const patience = (await kept(OUTDATED)) ? PATIENCE_OUTDATED_MS : PATIENCE_MS
+  const tooLong = new Promise((resolve) => setTimeout(() => resolve(copy), patience))
   return Promise.race([fetch(request).catch(() => copy), tooLong])
 }
 
