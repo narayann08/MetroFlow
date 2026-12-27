@@ -20,6 +20,11 @@ test("it finds the files on GMRC's page, each of them once", () => {
   expect(filesOn("<h1>Error</h1>")).toEqual([])
 })
 
+test("a broken page doesn't keep it busy", () => {
+  // took more than half a minute when a link could be of any length
+  expect(filesOn(`//www.gujaratmetrorail.com/${"uploads/2026/".repeat(50_000)}`)).toEqual([])
+})
+
 test("of the news it takes the stories about this metro", () => {
   const link = (path: string) => `https://english.gujaratsamachar.com/news/${path}`
   const story = (title: string, path: string) =>

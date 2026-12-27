@@ -46,9 +46,10 @@ async function load(url, options) {
   }
 }
 
-/** The documents and pictures that GMRC put on a page, without the smaller copies of the same picture. */
+/** The documents and pictures that GMRC put on a page, without the smaller copies of the same picture. No link is longer than 500 letters, so a broken page can't keep it busy for minutes. */
 export function filesOn(html) {
-  const links = html.match(/\/\/www\.gujaratmetrorail\.com\/[^"'\s<>()]*uploads\/20\d\d\/[^"'\s<>()]+\.(pdf|png|jpe?g|webp)/gi) ?? []
+  const addresses = html.match(/\/\/www\.gujaratmetrorail\.com\/[^"'\s<>()]{1,500}/gi) ?? []
+  const links = addresses.flatMap((address) => address.match(/^.*uploads\/20\d\d\/.+\.(pdf|png|jpe?g|webp)/i)?.[0] ?? [])
   return [...new Set(links.map((link) => `https:${link}`))].filter((link) => !/-\d+x\d+\.\w+$/.test(link))
 }
 
