@@ -116,10 +116,12 @@ export function trainsHere(here: Place, moment: Date): TrainHere[] {
     if (train.dayType && train.dayType !== dayType) continue
     const late = lateIn(train, here, moment)
     if (late === null) continue
-    const off = Math.abs(late)
+    const isThere = isAtLastStop(train, here)
+    // who sits in a train at its last stop came with the one that is in, not with the next one long before its time
+    const off = isThere && late < 0 ? 60 * MOST_LATE - late : Math.abs(late)
     const end = train.stations[train.stations.length - 1]
     if ((perEnd.get(end)?.off ?? Infinity) <= off) continue
-    const isAtEnd = late >= 0 && isAtLastStop(train, here)
+    const isAtEnd = isThere && late >= 0
     const seconds = isAtEnd ? 0 : late
     const run = trainRun(train.id, moment, seconds) ?? waitingRun(train.id, moment) ?? (isAtEnd ? endedRun(train.id, moment) : null)
     if (run) perEnd.set(end, { id: train.id, line: run.train.line, towards: run.stops[run.stops.length - 1].station.name, seconds, isAtEnd, off })

@@ -64,13 +64,15 @@ test("at the first station the train that waits there is found, not only the one
 test("a train that stands at its last stop is not called late for that", () => {
   // the 3:40 pm from Vastral Gam gets to Thaltej Gam at 4:25 pm. The map has it for a moment longer, its passengers for a few minutes.
   const [lat, lon] = stations.thaltej_gam.coordinates
-  for (const time of ["16:25:20", "16:26:10", "16:29:00"]) {
-    const found = trainsHere({ lat: lat + NEARBY, lon }, at(time)).filter(({ isAtEnd }) => isAtEnd)
+  // from 4:30 pm on the next train, due at 4:35 pm, would be nearer to its time
+  for (const time of ["16:25:20", "16:26:10", "16:29:00", "16:30:01", "16:34:30"]) {
+    const found = trainsHere({ lat: lat + NEARBY, lon }, at(time)).filter(({ towards }) => towards === "Thaltej Gam")
     expect(found, time).toEqual([{ id: "vastral_gam-Mon-Fri-15:40", line: "blue", towards: "Thaltej Gam", seconds: 0, isAtEnd: true }])
     const run = trainRun(found[0].id, at(time)) ?? endedRun(found[0].id, at(time))
     expect(run).toMatchObject({ at: run!.stops.length - 1, train: { isStopped: true } })
     expect(run!.stops.at(-1)!.time).toBe("16:25")
   }
+  expect(trainsHere({ lat, lon }, at("16:35:10")).find(({ isAtEnd }) => isAtEnd)!.id).toBe("vastral_gam-Mon-Fri-15:50")
   expect(endedRun("vastral_gam-Mon-Fri-15:40", at("16:24:00"))).toBeNull()
   expect(endedRun("vastral_gam-Mon-Fri-15:40", at("16:46:00"))).toBeNull()
   expect(endedRun("no such train", at("16:26:00"))).toBeNull()

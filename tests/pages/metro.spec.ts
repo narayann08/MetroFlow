@@ -578,6 +578,7 @@ test("a late train near its end still opens, though by the timetable it has arri
 
 test("a train that has come to its last stop says so, and is not called late for standing there", async ({ page, context }) => {
   await prepare(page)
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 2 * 60_000)) // 2:42 pm, the next train is due at 2:45 pm
   await context.grantPermissions(["geolocation"])
   const [latitude, longitude] = stations.thaltej_gam.coordinates // where a train came in at 2:35 pm
   await context.setGeolocation({ latitude, longitude, accuracy: 10 })
