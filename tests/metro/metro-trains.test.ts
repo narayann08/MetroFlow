@@ -50,6 +50,24 @@ describe("which trains run", () => {
     expect(linesAt(at(WEDNESDAY, "07:38:00"))).toContain("purple")
   })
 
+  test("a train has the colour of where it ends all the way, whatever track it is on", () => {
+    const seen = new Set<string>()
+    for (const moment of moments(WEDNESDAY, 300)) for (const { line, towards, endLine } of trainsAt(moment)) seen.add(`${towards}: ${endLine}, on ${line}`)
+    expect([...seen].sort()).toEqual([
+      "APMC: red, on green",
+      "APMC: red, on purple",
+      "APMC: red, on red",
+      "GIFT City: purple, on green",
+      "GIFT City: purple, on purple",
+      "GIFT City: purple, on red",
+      "Koteshwar Road: red, on red",
+      "Mahatma Mandir: green, on green",
+      "Mahatma Mandir: green, on red",
+      "Thaltej Gam: blue, on blue",
+      "Vastral Gam: blue, on blue",
+    ])
+  })
+
   test("nothing at 3 am", () => {
     for (const day of [WEDNESDAY, SATURDAY, SUNDAY]) expect(trainsAt(at(day, "03:00:00"))).toEqual([])
   })

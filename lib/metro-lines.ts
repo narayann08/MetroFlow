@@ -3,7 +3,7 @@
  */
 
 // relative paths, not "@/": the metro tests run without that shortcut
-import { LINE_COLORS } from "./metro/metroData"
+import { LINE_COLORS, stations } from "./metro/metroData"
 
 /** "green" is the copied data's name for the Yellow Line. */
 export type LineId = keyof typeof LINE_COLORS
@@ -20,3 +20,10 @@ export const LINES: Record<LineId, { name: string; color: string; on: string }> 
   green: { name: "Yellow Line", color: LINE_COLORS.green, on: INK },
   purple: { name: "Purple Line", color: LINE_COLORS.purple, on: WHITE },
 }
+
+/**
+ * The line on which a train to this station ends. The second car of a train has its colour, so on the
+ * Red Line one to Gandhinagar has a yellow car, one to GIFT City a purple one, and one that ends at
+ * Koteshwar Road a red one: of the two lines there, red comes first.
+ */
+export const lineOfEnd = (stationId: string): LineId => stations[stationId].lines[0]

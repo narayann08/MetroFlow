@@ -58,7 +58,7 @@ export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, 
               onClick={() => !isFinger.current && onStation(stop.id)}
             />
           ))}
-        {trains.map(({ id, place, isForward }) => (
+        {trains.map(({ id, place, isForward, endLine }) => (
           <span key={id} className="ride" style={{ transform: `translateX(${percent(place)})` }}>
             <b
               className="train"
@@ -66,7 +66,7 @@ export function LineStrip({ stops, trains, isRing, isOneWay = false, onStation, 
               data-pressable={!!onTrain}
               onClick={onTrain && (() => onTrain(id))}
               // --place: alone on its strip, it stays between the first and the last stop
-              style={{ "--c": colors[Math.min(Math.floor(place * last), last - 1)], "--place": place } as React.CSSProperties}
+              style={{ "--c": colors[Math.min(Math.floor(place * last), last - 1)], "--to": LINES[endLine].color, "--place": place } as React.CSSProperties}
             />
           </span>
         ))}

@@ -11,7 +11,7 @@ import { Segmented } from "@/components/ui/segmented"
 import { useText } from "@/hooks/use-text"
 import { clockInHour, wholeHour } from "@/lib/format"
 import { DAY_KINDS, dayKindOf } from "@/lib/guide"
-import { LINES, type LineId } from "@/lib/metro-lines"
+import { LINES, lineOfEnd, type LineId } from "@/lib/metro-lines"
 import { dayTimetable } from "@/lib/metro-timetable"
 import { stations } from "@/lib/metro/metroData"
 import { cn } from "@/lib/utils"
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils"
 /** The first letter of the station where a train ends, in the colour of the line it goes on to. */
 function EndMark({ end }: { end: string }) {
   const text = useText()
-  const { color, on } = LINES[stations[end].lines[0]]
+  const { color, on } = LINES[lineOfEnd(end)]
   return (
     <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-sm px-0.5 pt-0.5 text-xs leading-none font-bold" style={{ backgroundColor: color, color: on }} aria-hidden>
       {[...text.name(stations[end])][0]}

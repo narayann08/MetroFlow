@@ -277,6 +277,7 @@ export function MetroTrains({
         // Leaflet rounds a marker to whole pixels. A train moves less than that in a second, and would wobble.
         L.DomUtil.setPosition(element, map.project([train.lat, train.lon]).subtract(map.getPixelOrigin()))
         element.style.setProperty("--c", LINES[train.line].color)
+        element.style.setProperty("--to", LINES[train.endLine].color)
         element.style.setProperty("--turn", `${entry.turn}deg`)
         dress(map, entry, chosen.current)
       }

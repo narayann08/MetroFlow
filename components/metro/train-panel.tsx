@@ -59,7 +59,7 @@ function WhereNow({ run, now, isAbout, late }: { run: TrainRun; now: string; isA
       <div className="mt-4" aria-hidden>
         <div className="relative h-7" style={{ marginRight: PICTURE_WIDTH }}>
           <div className="ride" style={{ transform: `translateX(${way * 100}%)` }}>
-            <TrainPicture className="absolute left-full h-7" style={{ width: PICTURE_WIDTH }} />
+            <TrainPicture to={LINES[train.endLine].color} className="absolute left-full h-7" style={{ width: PICTURE_WIDTH }} />
           </div>
         </div>
         <div className="board-line -mx-[var(--side)] -mt-1">
@@ -112,7 +112,7 @@ function Stops({ run, isOver, onStation }: { run: TrainRun; isOver: boolean; onS
                 above={index === 0 ? null : colorAfter(index - 1)}
                 below={index === stops.length - 1 ? null : [colorAfter(index)]}
                 dot="stop"
-                train={!isOver && index === at ? { color: LINES[train.line].color, way: isBetween ? train.between.share : 1 } : undefined}
+                train={!isOver && index === at ? { color: LINES[train.line].color, to: LINES[train.endLine].color, way: isBetween ? train.between.share : 1 } : undefined}
               />
               <button
                 type="button"

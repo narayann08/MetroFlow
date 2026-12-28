@@ -17,6 +17,7 @@ export interface StripTrain {
   place: number
   /** It goes to the right on the strip. */
   isForward: boolean
+  endLine: LineId
 }
 
 /** The trains on a whole line, from its first station at the left to its last at the right. */
@@ -24,9 +25,9 @@ export function trainsOnStrip(line: LineId, trains: MetroTrain[]): StripTrain[] 
   const ids = lineStations[line]
   return trains
     .filter((train) => train.line === line)
-    .map(({ id, between }) => {
+    .map(({ id, between, endLine }) => {
       const [from, to] = [ids.indexOf(between.from), ids.indexOf(between.to)]
-      return { id, place: (from + (to - from) * between.share) / (ids.length - 1), isForward: to > from }
+      return { id, place: (from + (to - from) * between.share) / (ids.length - 1), isForward: to > from, endLine }
     })
 }
 
@@ -34,6 +35,7 @@ export function trainsOnStrip(line: LineId, trains: MetroTrain[]): StripTrain[] 
 export interface Approach {
   stops: Station[]
   place: number
+  endLine: LineId
   /** How many stops it still makes, this one included. 0 when it stands here. */
   away: number
 }
@@ -51,6 +53,7 @@ export function approachTo(stationId: string, trainId: string, moment: Date): Ap
   return {
     stops: run.stops.slice(first, here + 1).map(({ station }) => station),
     place: (place - first) / (here - first),
+    endLine: run.train.endLine,
     away: Math.ceil(here - place),
   }
 }

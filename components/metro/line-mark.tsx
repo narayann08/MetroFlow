@@ -24,8 +24,8 @@ interface RailProps {
   below: string[] | null
   /** A small dot for a stop, a dark ring for a place where someone gets on or off. */
   dot?: "stop" | "place"
-  /** The train itself: standing at this stop, or this far (0 to 1) on its way from the one above. */
-  train?: { color: string; way: number }
+  /** The train itself, with the colours of its track and of where it goes: standing at this stop, or this far (0 to 1) on its way from the one above. */
+  train?: { color: string; to: string; way: number }
   className?: string
 }
 
@@ -54,7 +54,7 @@ export function Rail({ above, below, dot, train, className }: RailProps) {
       {/* the same train as on the map, pointing the way it goes. The row is as high as the way from the stop above. */}
       {train && (
         <span className="ride ride-down" style={{ transform: `translateY(${(train.way - 1) * 100}%)` }}>
-          <b className="train train-down" style={{ "--c": train.color } as React.CSSProperties} />
+          <b className="train train-down" style={{ "--c": train.color, "--to": train.to } as React.CSSProperties} />
         </span>
       )}
     </span>

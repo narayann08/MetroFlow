@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs"
 import { expect, test, type Browser, type Locator, type Page, type Route } from "@playwright/test"
 import { trainsAt } from "../../lib/metro-trains"
+import { LINES } from "../../lib/metro-lines"
 import { stations } from "../../lib/metro/metroData"
 
 const NOW = new Date("2026-12-23T09:10:00Z")
@@ -829,6 +830,24 @@ test("on the drawn lines, the trains are the ones on the map, and a stop or a tr
   await page.getByRole("button", { name: "Back to all lines" }).click()
   await lines.nth(1).locator("[data-name=Paldi]").click()
   await expect(board(page, "Paldi")).toBeVisible()
+})
+
+test("a train shows where it goes: the second car keeps that colour, the front changes with the track", async ({ page }) => {
+  await prepare(page)
+  const [red, yellow, purple] = [LINES.red.color, LINES.green.color, LINES.purple.color]
+  const colours = (part: Locator) => part.evaluate((element) => ["--c", "--to"].map((name) => getComputedStyle(element).getPropertyValue(name)))
+  // the 9:11 am from APMC to GIFT City, before and after Koteshwar Road
+  for (const [time, front] of [["09:21", red], ["09:50", yellow]]) {
+    await page.clock.setFixedTime(new Date(`2026-12-23T${time}:30+05:30`))
+    await page.goto("/?train=L4-NB-011_Mon-Fri")
+    await expect(map(page).locator('.mf-train[data-chosen="true"]')).toHaveCount(1)
+    expect(await colours(map(page).locator('.mf-train[data-chosen="true"]'))).toEqual([front, purple])
+    expect(await colours(train(page).locator(".train"))).toEqual([front, purple])
+  }
+  await page.goto("/")
+  const key = page.getByText("The second car of a train shows where it goes:").locator("..").locator("li")
+  await expect(key).toHaveText(["APMC or Koteshwar Road", "Mahatma Mandir", "GIFT City"])
+  expect(await Promise.all((await key.locator(".train").all()).map(colours))).toEqual([red, yellow, purple].map((to) => [red, to]))
 })
 
 test("the name board leads to the stations on both sides, and ends where a line ends", async ({ page }) => {

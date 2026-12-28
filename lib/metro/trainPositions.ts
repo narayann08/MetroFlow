@@ -43,6 +43,7 @@ export interface TrainPosition {
   toStationId: string;
   progress: number;
   destination: string;
+  destinationId: string;
   status: 'stopped' | 'moving';
 }
 
@@ -193,6 +194,7 @@ export const getCurrentTrainPositions = (baseDate?: Date): TrainPosition[] => {
       toStationId,
       progress: Math.max(0, Math.min(1, progress)),
       destination: formatStationName(finalStationId),
+      destinationId: finalStationId,
       status,
     });
   }

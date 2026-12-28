@@ -413,7 +413,8 @@
 }
 
 /* ---- A train from above, on the map and on every strip: three dark cars with a white edge, so it
-   stands out from every line, the first one in the colour of its own (--c). It points to the right. ---- */
+   stands out from every line. The first one has the colour of the track it is on (--c), the second one
+   that of the line where it ends (--to). It points to the right. ---- */
 .train,
 .mf-train i {
   --joint: 1.5px;
@@ -424,18 +425,23 @@
   border-radius: 3px 9px 9px 3px / 3px 50% 50% 3px;
   background:
     linear-gradient(90deg, #0000 calc(33% - var(--joint)), #ffffff 0 33%, #0000 0 calc(66% - var(--joint)), #ffffff 0 66%, #0000 0),
-    linear-gradient(90deg, var(--ink) 66%, var(--c) 0);
+    linear-gradient(90deg, var(--ink) 33%, var(--to, var(--ink)) 0 66%, var(--c) 0);
   background-origin: border-box;
   box-shadow: 0 0 0 1px var(--ink);
 }
 .train {
   translate: -50% -50%;
 }
-/* Where many run on a short line, a train is small and has no room for its cars: dark, with its front in colour. */
+/* Where many run on a short line, a train is small and has no room between its cars, and the dark one is short. */
 .strip[data-one-way="false"] .train,
 .mf-metro-map[data-size="tiny"] .mf-train i {
   border-width: 1px;
-  background: linear-gradient(90deg, var(--ink) 55%, var(--c) 0);
+  background: linear-gradient(90deg, var(--ink) 20%, var(--to) 0 60%, var(--c) 0);
+}
+/* The whole network on a phone: the dark car is left out, so that the other two can still be told apart. */
+.mf-metro-map[data-size="tiny"] .mf-train i {
+  background: linear-gradient(90deg, var(--to) 58%, #ffffff 0 68%, var(--c) 0);
+  background-origin: border-box;
 }
 /* It rides at the right end of a box as long as its track. The box waits left of the track, where
    it can't make the page wider, and slides in by as much of its own length as the train has gone.
@@ -459,6 +465,19 @@
   .nav-ride {
     transition: none;
   }
+}
+/* Beside the words that say what its colours mean. */
+.train-key {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 14px;
+}
+.train-key .train {
+  --train: 30px;
+  --train-width: 13px;
+  top: 50%;
+  left: 50%;
 }
 .train-down {
   --train: 34px;

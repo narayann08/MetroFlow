@@ -11,7 +11,7 @@ import { stations } from "./metro/metroData"
 import shapes from "./metro/routeSegments.generated.json"
 import { lineStations } from "./metro/segmentTimings"
 import { getCurrentTrainPositions, type TrainPosition } from "./metro/trainPositions"
-import { LINE_IDS, type LineId } from "./metro-lines"
+import { LINE_IDS, lineOfEnd, type LineId } from "./metro-lines"
 
 /** lat, lon */
 export type TrackPoint = [number, number]
@@ -21,6 +21,8 @@ export interface MetroTrain {
   /** The line of the track it is on now: a train to Gandhinagar starts out on the Red Line. */
   line: LineId
   towards: string
+  /** The line of its last station. Its second car has this colour, so it shows how far the train goes. */
+  endLine: LineId
   lat: number
   lon: number
   /** Degrees clockwise from north, in the direction of travel. */
@@ -119,6 +121,7 @@ function toTrain(position: TrainPosition): MetroTrain[] {
       id: position.id,
       line: track.line,
       towards: position.destination,
+      endLine: lineOfEnd(position.destinationId),
       lat,
       lon,
       bearing: bearingAt(track, distance),

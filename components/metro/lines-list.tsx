@@ -4,17 +4,40 @@
  * same list stands there without them.
  */
 
+import type { CSSProperties } from "react"
 import { LineMark } from "@/components/metro/line-mark"
 import { LineStrip } from "@/components/metro/line-strip"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useText } from "@/hooks/use-text"
-import { LINE_IDS, type LineId } from "@/lib/metro-lines"
+import { LINE_IDS, lineOfEnd, LINES, type LineId } from "@/lib/metro-lines"
 import type { StripTrain } from "@/lib/metro-strip"
 import { type Station, stations } from "@/lib/metro/metroData"
 import { lineStations } from "@/lib/metro/segmentTimings"
 
 const STOPS = Object.fromEntries(LINE_IDS.map((line) => [line, lineStations[line].map((id) => stations[id])])) as Record<LineId, Station[]>
 const isChange = (station: Station) => !!station.isInterchange
+/** Where the trains on the Red Line end, those of one colour together. On the Blue Line there is only one. */
+const ENDS = [["apmc", "koteshwar_road"], ["mahatma_mandir"], ["gift_city"]]
+
+/** What the second car of a train says, here and on the map. Screen readers skip it, as they do the drawn trains: they hear where each one goes. */
+function TrainColours() {
+  const text = useText()
+  return (
+    <div className="mt-1 text-sm text-soft" aria-hidden>
+      <p>{text.trainColours}</p>
+      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+        {ENDS.map((ends) => (
+          <li key={ends[0]} className="flex items-center gap-1.5">
+            <span className="train-key">
+              <b className="train" style={{ "--c": LINES.red.color, "--to": LINES[lineOfEnd(ends[0])].color } as CSSProperties} />
+            </span>
+            {ends.map((end) => text.name(stations[end])).join(` ${text.or} `)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 export interface LineFigures {
   /** "every 12 min", or that there are none now. */
@@ -39,6 +62,7 @@ export function LinesList({ figures, onStation, onTrain }: LinesListProps) {
       <h2 tabIndex={-1} className="sign text-xl">
         {text.metroNow}
       </h2>
+      <TrainColours />
       {/* the mouse finds the names by itself, and a screen reader says them */}
       <p className="mt-1 hidden text-sm text-soft pointer-coarse:block" aria-hidden>
         {text.fingerHint}
