@@ -383,7 +383,16 @@ export function MetroView() {
             </div>
           )}
           {view === "trip" && <TripFields key={focusOn} from={from} to={to} focusOn={focusOn} onChange={pickTrip} />}
-          {view === "trip" && today && now && <WhenFields when={when} today={today} now={now} soonest={soonest} onChange={(next) => adjust({ ...link, when: next })} />}
+          {view === "trip" && today && now && (
+            <WhenFields
+              when={when}
+              today={today}
+              now={now}
+              trip={times && hasTrip ? `${link.from}-${link.to}` : null}
+              soonest={soonest}
+              onChange={(next) => adjust({ ...link, when: next })}
+            />
+          )}
           {twice?.at === endsOf(link) && (
             <p role="alert" className="text-base text-warning">
               {text.twice(text.name(stations[twice.id]))}

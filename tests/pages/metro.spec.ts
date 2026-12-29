@@ -286,6 +286,44 @@ test("a trip can be asked for another day, to leave or to be there by a time", a
   await expect(answer).toContainText("Uttarayan is a public holiday, so trains may run differently that day.")
 })
 
+test("the hour that is proposed to arrive by moves on when no train makes it, but never one that was chosen", async ({ page }) => {
+  await prepare(page)
+  // 11:45 am: a bus runs to GIFT City, and the next train gets there after 4 pm
+  await page.clock.setFixedTime(new Date("2026-12-23T11:45:00+05:30"))
+  const arriveBy = page.getByRole("radio", { name: "Arrive by" })
+  const hour = page.getByRole("combobox", { name: /^Time/ })
+  const toGiftCity = trip(page, "Paldi", "GIFT City")
+
+  // asked for before the timetable is there
+  const bringTimetable = await holdTimetable(page)
+  await page.goto("/?from=paldi&to=gift_city")
+  await arriveBy.click()
+  await expect(hour).toHaveValue("12:45")
+  bringTimetable()
+  await expect(hour).toHaveValue("16:15")
+  await expect(toGiftCity.getByRole("heading", { level: 2 })).toHaveText(/^Leaves /)
+  await expect(page).toHaveURL(/from=paldi&to=gift_city&arrive=2026-12-23T16:15$/)
+
+  // asked for before the stations are chosen
+  await page.goto("/?view=trip")
+  await arriveBy.click()
+  await expect(hour).toHaveValue("12:45")
+  await choose(page, "From", "paldi")
+  await choose(page, "To", "gift city")
+  await expect(hour).toHaveValue("16:15")
+  await expect(toGiftCity.getByRole("heading", { level: 2 })).toHaveText(/^Leaves /)
+
+  // the visitor's own hour stays, whatever trip comes after it, also when it is the one that was proposed
+  await page.goto("/?view=trip")
+  await arriveBy.click()
+  await hour.selectOption("13:00")
+  await hour.selectOption("12:45")
+  await choose(page, "From", "paldi")
+  await choose(page, "To", "gift city")
+  await expect(page.getByRole("main")).toContainText(`No train gets there by 12:45${NBSP}pm on that day`)
+  await expect(hour).toHaveValue("12:45")
+})
+
 test("someone who comes along is told where to meet and when to leave", async ({ page }) => {
   await prepare(page)
   await page.goto("/?from=thaltej&to=sector_1")

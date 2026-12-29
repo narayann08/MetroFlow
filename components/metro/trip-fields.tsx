@@ -4,6 +4,7 @@
  */
 
 import { ArrowUpDown } from "lucide-react"
+import { useEffect, useRef } from "react"
 import { type ChosenPlace, StationPicker } from "@/components/metro/station-picker"
 import { Segmented } from "@/components/ui/segmented"
 import { useText } from "@/hooks/use-text"
@@ -73,19 +74,43 @@ interface WhenFieldsProps {
   when: When | null
   today: string
   now: string
+  /** The two stations, as "paldi-gift_city". Null until both are chosen and the timetable is there. */
+  trip: string | null
   /** When the next train from now on gets there. Null while that isn't known. */
   soonest: () => Moment | null
   onChange: (when: When | null) => void
 }
 
-export function WhenFields({ when, today, now, soonest, onChange }: WhenFieldsProps) {
+export function WhenFields({ when, today, now, trip, soonest, onChange }: WhenFieldsProps) {
   const text = useText()
+  /** The last arrival that was proposed here, and the trip it was meant for. Null once the visitor has chosen one. */
+  const proposed = useRef<{ when: When; trip: string | null } | null>(null)
+
+  // It may have been proposed before the trip was known, and no train makes it. Then it moves on, once for each trip.
+  useEffect(() => {
+    const last = proposed.current
+    if (!trip || !last || last.trip === trip) return
+    last.trip = trip
+    const isStillThere = when?.kind === "arrive" && when.date === last.when.date && when.time === last.when.time
+    const usual = usualArrival(today, now, soonest())
+    if (!isStillThere || !isBefore(when, usual)) return
+    last.when = { ...usual, kind: "arrive" }
+    onChange(last.when)
+  })
 
   function choose(kind: (typeof KINDS)[number]) {
     if (kind === "now") return onChange(null)
     const usual = kind === "arrive" ? usualArrival(today, now, soonest()) : { date: today, time: quarterFrom(now) }
     // a time that was chosen before stays, unless it is too soon for this
-    onChange({ ...(when && !isBefore(when, usual) ? when : usual), kind })
+    const stays = when !== null && !isBefore(when, usual)
+    const next = { ...(stays ? when : usual), kind }
+    if (kind === "arrive" && !stays) proposed.current = { when: next, trip }
+    onChange(next)
+  }
+
+  function pick(next: When) {
+    proposed.current = null
+    onChange(next)
   }
 
   return (
@@ -100,12 +125,12 @@ export function WhenFields({ when, today, now, soonest, onChange }: WhenFieldsPr
               className="field mt-1 font-semibold"
               min={today}
               value={when.date}
-              onChange={({ target }) => target.value && onChange({ ...when, date: target.value })} // empty while a new one is being typed
+              onChange={({ target }) => target.value && pick({ ...when, date: target.value })} // empty while a new one is being typed
             />
           </label>
           <label className="text-sm text-soft">
             {text.hour}
-            <select className="field mt-1 font-semibold" value={when.time} onChange={({ target }) => onChange({ ...when, time: target.value })}>
+            <select className="field mt-1 font-semibold" value={when.time} onChange={({ target }) => pick({ ...when, time: target.value })}>
               {[...new Set([...TIMES, when.time])].sort().map((time) => (
                 <option key={time} value={time}>
                   {clock(time)}
