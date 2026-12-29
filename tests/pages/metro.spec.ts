@@ -1284,6 +1284,19 @@ test("every page of the guide opens", async ({ page }) => {
   }
 })
 
+test("every page says who made it", async ({ page }) => {
+  await prepare(page)
+  // the map, the guide, a page made when the site was built, and an address that doesn't exist
+  for (const path of ["/", "/?station=paldi", "/?guide=about", "/fares", "/no-such-page"]) {
+    await page.goto(path)
+    const maker = page.getByRole("link", { name: "darbar.me", exact: true })
+    await expect(maker, path).toHaveCount(1)
+    await expect(maker, path).toHaveAttribute("href", "https://darbar.me")
+    await expect(maker.locator(".."), path).toHaveText("MetroFlow by darbar.me")
+  }
+  await expect(page.locator('meta[name="author"]')).toHaveAttribute("content", "darbar.me")
+})
+
 test("the guide has the fares, and leads to stations", async ({ page }) => {
   await prepare(page)
   await page.goto("/?guide=fares")

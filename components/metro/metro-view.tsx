@@ -9,6 +9,7 @@
 
 import Link from "next/link"
 import { Suspense, useEffect, useMemo, useState } from "react"
+import { MadeBy } from "@/components/layout/made-by"
 import { MainNav } from "@/components/layout/main-nav"
 import { LinesList } from "@/components/metro/lines-list"
 import { MetroFrame } from "@/components/metro/metro-frame"
@@ -435,6 +436,7 @@ export function MetroView() {
               </Link>
             </span>
           )}
+          <MadeBy className="mt-3" />
         </p>
       )}
     </MetroFrame>

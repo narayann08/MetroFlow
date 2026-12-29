@@ -7,7 +7,7 @@ import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import { Visits } from "@/components/layout/visits"
 import { FIRST_PAINT_SCRIPT } from "@/lib/first-paint"
-import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site"
+import { MAKER, SITE_DESCRIPTION, SITE_URL } from "@/lib/site"
 import "./globals.css"
 
 // Anek, drawn in India for Gujarati and Latin letters together, so both names of a station look
@@ -31,6 +31,7 @@ const anekGujarati = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL), // for the picture of a shared link (opengraph-image.png)
   description: SITE_DESCRIPTION,
+  authors: [MAKER],
 }
 
 export const viewport: Viewport = {

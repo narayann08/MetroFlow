@@ -8,6 +8,9 @@ import type { Metadata } from "next"
 
 export const SITE_NAME = "MetroFlow"
 
+/** Who made it. */
+export const MAKER = { name: "darbar.me", url: "https://darbar.me" }
+
 /** Namecheap passes on what comes here (DEPLOYMENT.md). */
 export const CONTACT = "metroflow@darbar.me"
 
